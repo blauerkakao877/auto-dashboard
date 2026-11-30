@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Auto-Dashboard</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<style>
+  :root { --bg:#0b0d10; --tile:#171b21; --tile2:#1f252d; --fg:#f2f4f7; --dim:#8a94a3; --accent:#3d9bff; --green:#2ecc71; --red:#ff5a5f; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:system-ui, "Segoe UI", Roboto, sans-serif; user-select:none; }
+  body { display:grid; grid-template-rows:auto 1fr; gap:12px; padding:max(12px, env(safe-area-inset-top)) 12px 12px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  #clock { font-size:clamp(40px, 11vw, 88px); font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
+  #date { color:var(--dim); font-size:clamp(14px, 3.5vw, 20px); }
+  #speedbox { text-align:right; }
+  #speed { font-size:clamp(48px, 14vw, 110px); font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  #speedbox small { color:var(--dim); font-size:clamp(14px, 3.5vw, 20px); display:block; }
+  main { display:grid; grid-template-columns:repeat(2, 1fr); gap:12px; min-height:0; }
+  @media (orientation:landscape) { body { grid-template-columns:minmax(220px, 32%) 1fr; grid-template-rows:1fr; }
+    header { flex-direction:column; align-items:flex-start; justify-content:center; } #speedbox { text-align:left; }
+    main { grid-template-columns:repeat(3, 1fr); } #gear { right:auto; left:10px; } }
+  a.tile, button.tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:88px;
+    background:var(--tile); color:var(--fg); border:0; border-radius:20px; font:inherit; font-size:clamp(16px, 4vw, 22px); font-weight:600; text-decoration:none; }
+  .tile:active { background:var(--tile2); transform:scale(.97); }
+  .tile .ic { font-size:clamp(32px, 9vw, 52px); line-height:1; }
+  .tile.nav .ic { color:var(--accent); } .tile.music .ic { color:var(--green); } .tile.call .ic { color:var(--red); }
+  .tile .sub { color:var(--dim); font-size:.7em; font-weight:400; max-width:90%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #gear { position:fixed; right:10px; bottom:10px; width:44px; height:44px; border-radius:50%; border:0; background:var(--tile); color:var(--dim); font-size:22px; }
+  dialog { background:var(--tile); color:var(--fg); border:0; border-radius:20px; width:min(520px, 94vw); padding:20px; }
+  dialog::backdrop { background:#000a; }
+  dialog label { display:block; color:var(--dim); font-size:14px; margin:12px 0 4px; }
+  dialog input { width:100%; padding:12px; border-radius:10px; border:1px solid #333b46; background:var(--bg); color:var(--fg); font-size:16px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .btns { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; }
+  .btns button { padding:12px 20px; border-radius:10px; border:0; font-size:16px; font-weight:600; background:var(--tile2); color:var(--fg); }
+  .btns button[value=save] { background:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div><div id="clock">--:--</div><div id="date"></div></div>
+  <div id="speedbox"><div id="speed">--</div><small id="speedinfo">km/h</small></div>
+</header>
+
+<main>
+  <a class="tile nav" id="home" href="#"><span class="ic">🏠</span>Nach Hause<span class="sub" id="homeSub">in Einstellungen festlegen</span></a>
+  <a class="tile nav" href="https://www.google.com/maps"><span class="ic">🗺️</span>Google Maps</a>
+  <a class="tile nav" href="https://waze.com/ul"><span class="ic">🚗</span>Waze</a>
+  <a class="tile music" href="https://open.spotify.com/"><span class="ic">🎵</span>Spotify</a>
+  <a class="tile music" href="https://music.youtube.com/"><span class="ic">▶️</span>YT Music</a>
+  <a class="tile call" href="tel:"><span class="ic">📞</span>Telefon</a>
+  <a class="tile call" href="https://wa.me/"><span class="ic">💬</span>WhatsApp</a>
+  <a class="tile call" id="fav1" href="#"><span class="ic">⭐</span><span class="n">Favorit 1</span><span class="sub">festlegen</span></a>
+  <a class="tile call" id="fav2" href="#"><span class="ic">⭐</span><span class="n">Favorit 2</span><span class="sub">festlegen</span></a>
+</main>
+
+<button id="gear" aria-label="Einstellungen">⚙</button>
+
+<dialog id="settings">
+  <form method="dialog">
+    <strong>Einstellungen</strong>
+    <label for="homeAddr">Heimadresse</label>
+    <input id="homeAddr" placeholder="z. B. Musterstraße 1, Dortmund">
+    <label>Favorit 1 (Name / Nummer)</label>
+    <div class="row"><input id="f1n" placeholder="Name"><input id="f1t" type="tel" placeholder="+49…"></div>
+    <label>Favorit 2 (Name / Nummer)</label>
+    <div class="row"><input id="f2n" placeholder="Name"><input id="f2t" type="tel" placeholder="+49…"></div>
+    <div class="btns"><button value="cancel">Abbrechen</button><button value="save">Speichern</button></div>
+  </form>
+</dialog>
+
+<script>
+// Einstellungen leben nur im Browser dieses Handys (localStorage); try/catch, falls Speicher blockiert ist.
+const load = () => { try { return JSON.parse(localStorage.getItem('autodash') || '{}'); } catch { return {}; } };
+const save = s => { try { localStorage.setItem('autodash', JSON.stringify(s)); } catch {} };
+const $ = id => document.getElementById(id);
+
+function apply() {
+  const s = load();
+  $('home').href = s.home ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(s.home) : '#';
+  $('homeSub').textContent = s.home || 'in Einstellungen festlegen';
+  for (const i of [1, 2]) {
+    const n = s['f' + i + 'n'], t = s['f' + i + 't'], el = $('fav' + i);
+    el.href = t ? 'tel:' + t.replace(/[^\d+]/g, '') : '#';
+    el.querySelector('.n').textContent = n || 'Favorit ' + i;
+    el.querySelector('.sub').textContent = t ? t : 'festlegen';
+  }
+}
+
+const ids = ['homeAddr', 'f1n', 'f1t', 'f2n', 'f2t'], keys = ['home', 'f1n', 'f1t', 'f2n', 'f2t'];
+function openSettings() { const s = load(); ids.forEach((id, i) => $(id).value = s[keys[i]] || ''); $('settings').showModal(); }
+$('gear').onclick = openSettings;
+// Noch nicht belegte Kacheln öffnen direkt die Einstellungen.
+for (const id of ['home', 'fav1', 'fav2']) $(id).addEventListener('click', e => { if ($(id).getAttribute('href') === '#') { e.preventDefault(); openSettings(); } });
+$('settings').addEventListener('close', () => {
+  if ($('settings').returnValue !== 'save') return;
+  const s = {}; ids.forEach((id, i) => s[keys[i]] = $(id).value.trim()); save(s); apply();
+});
+apply();
+
+// Uhr
+function tick() {
+  const d = new Date();
+  $('clock').textContent = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  $('date').textContent = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+tick(); setInterval(tick, 1000);
+
+// Tacho: GPS liefert m/s; unter ~3 km/h zeigen wir 0, damit Standrauschen nicht flackert.
+const kmh = ms => (ms == null || isNaN(ms)) ? null : (ms * 3.6 < 3 ? 0 : Math.round(ms * 3.6));
+console.assert(kmh(10) === 36 && kmh(0.5) === 0 && kmh(null) === null, 'kmh self-check');
+if ('geolocation' in navigator) {
+  navigator.geolocation.watchPosition(
+    p => { const v = kmh(p.coords.speed); $('speed').textContent = v ?? '--'; $('speedinfo').textContent = 'km/h'; },
+    e => { $('speedinfo').textContent = e.code === 1 ? 'GPS nicht erlaubt' : 'kein GPS'; },
+    { enableHighAccuracy: true, maximumAge: 1000 });
+} else $('speedinfo').textContent = 'kein GPS';
+
+// Bildschirm anlassen, solange die App offen ist (geht nur über https).
+async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
+keepAwake(); document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && keepAwake());
+</script>
+</body>
+</html>
