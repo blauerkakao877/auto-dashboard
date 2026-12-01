@@ -130,13 +130,15 @@
   </div>
   <div class="actions">
     <a class="btn primary press" id="home" href="#"><svg width="22" height="22"><use href="#i-go"/></svg>Route starten</a>
-    <!-- Startet Blitzer.de PRO (Paket de.blitzer.plus); ist sie nicht installiert, öffnet Android den Play Store. -->
-    <a class="btn ghost press warn" href="intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=de.blitzer.plus;end" aria-label="Blitzer.de PRO öffnen"><svg width="26" height="26"><use href="#i-warn"/></svg></a>
+    <!-- shortcut: Versuch über blitzer.de-Weblink an die PRO-App (de.blitzer.plus); falls die App den Link nicht übernimmt, bleibt nur der Start per Samsung-Routine. -->
+    <a class="btn ghost press warn" href="intent://www.blitzer.de/#Intent;scheme=https;package=de.blitzer.plus;end" aria-label="Blitzer.de PRO öffnen"><svg width="26" height="26"><use href="#i-warn"/></svg></a>
     <a class="btn ghost press" href="https://www.google.com/maps" aria-label="Google Maps öffnen"><svg width="24" height="24"><use href="#i-map"/></svg></a>
   </div>
 </section>
 
-<a class="card music press" href="https://open.spotify.com/">
+<!-- Spotify-Link fest an die App gebunden; der reine https-Link öffnete in Samsung Internet nur die Website.
+     Launcher-Intents gehen nicht: Browser erlauben nur App-Einträge, die für Weblinks freigegeben sind. -->
+<a class="card music press" href="intent://open.spotify.com/#Intent;scheme=https;package=com.spotify.music;end">
   <div>
     <div class="eyebrow"><svg width="16" height="16"><use href="#i-music"/></svg>Musik</div>
     <h2>Spotify</h2>
