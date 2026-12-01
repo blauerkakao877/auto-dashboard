@@ -104,13 +104,13 @@
   .music.has-cover { background:linear-gradient(160deg, #ffffff1a, #00000038); }
   .cover { grid-area:cover; position:relative; width:min(100cqh, 34cqw); aspect-ratio:1; border-radius:20px; overflow:hidden; display:grid; place-items:center;
     background:linear-gradient(145deg, #1f5b3a, #0d2a1a); color:var(--green); box-shadow:0 14px 36px #000a, inset 0 1px 0 #ffffff2e; }
-  /* Keine Dauer-Animation am Cover: Samsung Internet zeichnet das Bild darin sonst nicht (Cover verschwand beim Abspielen) */
-  .cover img.swap { animation:coverIn .7s var(--ease); }
+  /* Cover als CSS-Hintergrund statt <img>: Samsung Internet verlor das <img> beim Neuzeichnen während der Wiedergabe,
+     Hintergrundbilder (wie .art) blieben dagegen sichtbar. Keine Dauer-Animation am Cover. */
+  .cover .pic { position:absolute; inset:0; z-index:1; background:center/cover no-repeat; opacity:0; }
+  .music.has-cover .cover .pic { opacity:1; }
+  .cover .pic.swap { animation:coverIn .7s var(--ease); }
   @keyframes coverIn { from { opacity:0; transform:scale(1.15); } }
-  .cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-  .cover img:not([src]) { display:none; }
   .music > .art { z-index:0; } .music > .cover, .music > .meta, .music > .ctrls { z-index:1; }
-  .cover img { z-index:1; }
   .music.has-cover .cover > svg { display:none; } /* Noten-Platzhalter nur ohne Cover */
   .meta { grid-area:meta; align-self:end; position:relative; min-width:0; display:flex; flex-direction:column; gap:6px; }
   .music:not(.live) .meta { align-self:center; }
@@ -282,7 +282,7 @@
 <section class="card music" id="music">
   <div class="art" id="artA" aria-hidden="true"></div><div class="art" id="artB" aria-hidden="true"></div>
   <a class="cover press" href="intent://open.spotify.com/#Intent;scheme=https;package=com.spotify.music;end" aria-label="Spotify öffnen">
-    <svg width="48" height="48"><use href="#i-music"/></svg><img id="spCover" alt="">
+    <svg width="48" height="48"><use href="#i-music"/></svg><div class="pic" id="spCover"></div>
   </a>
   <div class="meta">
     <div class="eyebrow"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="spState">Spotify</span></div>
@@ -467,26 +467,38 @@ function setArt(url) {
   next.style.backgroundImage = `url("${url}")`; next.classList.add('on'); (next === a ? b : a).classList.remove('on');
 }
 const replay = el => { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); };
-$('spCover').onload = () => replay($('spCover'));
+// Cover erst vorladen, dann als Hintergrund setzen und einblenden; veraltete Ladevorgänge (schneller Songwechsel) verwerfen.
+// Text nur setzen, wenn er sich ändert: jedes Neusetzen lässt die Karte neu zeichnen.
+const txt = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+let coverUrl = null;
+function setCover(url) {
+  if (url === coverUrl) return;
+  coverUrl = url;
+  if (!url) { $('spCover').style.backgroundImage = ''; return; }
+  const pre = new Image();
+  pre.onload = () => { if (coverUrl !== url) return; $('spCover').style.backgroundImage = `url("${url}")`; replay($('spCover')); };
+  pre.src = url;
+}
 function spRender() {
   const m = $('music'), live = !!tok.get();
   m.classList.toggle('live', live);
   $('spConnect').hidden = live || !load().spid;
   if (!live || !np?.item) { setArt(null); lastTrack = null; }
-  if (!live) { m.classList.remove('playing', 'has-cover'); $('spCover').removeAttribute('src');
+  if (!live) { m.classList.remove('playing', 'has-cover'); setCover(null);
     $('spState').textContent = 'Spotify'; $('spTitle').textContent = 'Spotify';
     $('spArtist').textContent = load().spid ? 'Verbinden, um zu sehen, was läuft' : 'Tippe aufs Cover, um Spotify zu öffnen'; return; }
-  if (!np?.item) { m.classList.remove('playing', 'has-cover'); $('spCover').removeAttribute('src');
+  if (!np?.item) { m.classList.remove('playing', 'has-cover'); setCover(null);
     $('spState').textContent = 'Spotify'; $('spTitle').textContent = 'Gerade läuft nichts'; $('spArtist').textContent = 'Starte Musik in Spotify';
     $('spBar').style.width = 0; $('spPos').textContent = $('spDur').textContent = '0:00'; $('spPPi').setAttribute('href', '#i-play'); return; }
   const it = np.item, img = it.album?.images?.[0]?.url || it.images?.[0]?.url;
   m.classList.toggle('playing', np.is_playing);
-  $('spState').textContent = np.is_playing ? 'Läuft gerade' : 'Pausiert';
-  $('spTitle').textContent = it.name;
-  $('spArtist').textContent = (it.artists || []).map(a => a.name).join(', ') || it.show?.name || '';
+  txt('spState', np.is_playing ? 'Läuft gerade' : 'Pausiert');
+  txt('spTitle', it.name);
+  txt('spArtist', (it.artists || []).map(a => a.name).join(', ') || it.show?.name || '');
   const key = it.id || it.name;
   if (key !== lastTrack) { lastTrack = key; replay($('spTitle')); replay($('spArtist')); }
-  if (img && $('spCover').getAttribute('src') !== img) { $('spCover').src = img; setArt(img); }
+  if (img && img !== coverUrl) setArt(img);
+  setCover(img || null);
   m.classList.toggle('has-cover', !!img);
   $('spPPi').setAttribute('href', np.is_playing ? '#i-pause' : '#i-play');
   spTick();
@@ -495,7 +507,7 @@ function spTick() {
   if (!np?.item) return;
   const pos = Math.min(np.progress_ms + (np.is_playing ? Date.now() - npAt : 0), np.item.duration_ms);
   $('spBar').style.width = (pos / np.item.duration_ms * 100) + '%';
-  $('spPos').textContent = fmt(pos); $('spDur').textContent = fmt(np.item.duration_ms);
+  txt('spPos', fmt(pos)); txt('spDur', fmt(np.item.duration_ms));
 }
 async function spPoll() {
   if (!tok.get() || document.hidden) return;
