@@ -41,6 +41,10 @@
   .status { container-type:inline-size; }
   #clock { font-size:clamp(34px, 28cqi, 68px); font-weight:700; letter-spacing:-.03em; line-height:1; font-variant-numeric:tabular-nums; }
   #date { color:var(--dim); font-size:15px; margin-top:4px; }
+  #wx { font-size:17px; font-weight:600; margin-top:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #wx:empty { display:none; }
+  /* Nachtmodus: alles gedimmt, damit nichts blendet */
+  body { transition:filter 1.5s; } body.night { filter:brightness(.6) saturate(.75); }
   .gauge { position:relative; width:clamp(110px, 26vw, 170px); aspect-ratio:1; flex:none; align-self:center; }
   .gauge svg { width:100%; height:100%; transform:rotate(135deg); }
   .gauge .track, .gauge .val { fill:none; stroke-width:9; stroke-linecap:round; stroke-dasharray:198 264; }
@@ -141,7 +145,7 @@
 
 <section class="card status">
   <div class="top">
-    <div><div id="clock">--:--</div><div id="date"></div></div>
+    <div><div id="clock">--:--</div><div id="date"></div><div id="wx"></div></div>
     <button id="gear" class="press" aria-label="Einstellungen"><svg width="22" height="22"><use href="#i-gear"/></svg></button>
   </div>
   <div class="gauge" aria-label="Geschwindigkeit">
@@ -246,6 +250,31 @@ function tick() {
 }
 tick(); setInterval(tick, 1000);
 
+// Wetter (Open-Meteo, ohne Key) am GPS-Standort, alle 15 min; liefert auch Tag/Nacht für den Nachtmodus.
+const WX = [[0, '☀️', 'Klar'], [2, '🌤️', 'Leicht bewölkt'], [3, '☁️', 'Bewölkt'], [48, '🌫️', 'Nebel'], [57, '🌦️', 'Niesel'],
+  [67, '🌧️', 'Regen'], [77, '🌨️', 'Schnee'], [82, '🌧️', 'Schauer'], [86, '🌨️', 'Schneeschauer'], [99, '⛈️', 'Gewitter']];
+const wxInfo = c => WX.find(([max]) => c <= max) || WX.at(-1);
+console.assert(wxInfo(0)[2] === 'Klar' && wxInfo(1)[2] === 'Leicht bewölkt' && wxInfo(63)[2] === 'Regen' && wxInfo(95)[2] === 'Gewitter', 'wx self-check');
+let wxAt = -Infinity, isDay = null, isDayAt = 0;
+async function weather(c) {
+  if (Date.now() - wxAt < 15 * 60e3) return;
+  wxAt = Date.now();
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day&latitude='
+      + c.latitude.toFixed(2) + '&longitude=' + c.longitude.toFixed(2));
+    const cur = (await r.json()).current, [, icon, text] = wxInfo(cur.weather_code);
+    isDay = !!cur.is_day; isDayAt = Date.now();
+    $('wx').textContent = (!isDay && cur.weather_code <= 2 ? '🌙' : icon) + ' ' + Math.round(cur.temperature_2m) + '° · ' + text;
+    night();
+  } catch { wxAt = Date.now() - 14 * 60e3; } // offline: in 1 min nochmal
+}
+// Nachtmodus: Sonnenstand vom Wetterdienst; ohne frische Daten nach Uhrzeit (20–7 Uhr).
+function night() {
+  const h = new Date().getHours();
+  document.body.classList.toggle('night', Date.now() - isDayAt < 3600e3 ? !isDay : h >= 20 || h < 7);
+}
+night(); setInterval(night, 60e3);
+
 // Tacho: GPS liefert m/s; unter ~3 km/h zeigen wir 0, damit Standrauschen nicht flackert. Bogen voll = 200 km/h.
 const kmh = ms => (ms == null || isNaN(ms)) ? null : (ms * 3.6 < 3 ? 0 : Math.round(ms * 3.6));
 console.assert(kmh(10) === 36 && kmh(0.5) === 0 && kmh(null) === null, 'kmh self-check');
@@ -253,7 +282,7 @@ const ARC = 198; // sichtbare Bogenlänge (270° von 2π·42)
 function show(v) { $('speed').textContent = v ?? '--'; $('arc').style.strokeDasharray = (v ? Math.min(v / 200, 1) * ARC : 0) + ' 264'; $('arc').style.opacity = v ? 1 : 0; }
 if ('geolocation' in navigator) {
   navigator.geolocation.watchPosition(
-    p => { show(kmh(p.coords.speed)); $('speedinfo').textContent = 'km/h'; },
+    p => { show(kmh(p.coords.speed)); $('speedinfo').textContent = 'km/h'; weather(p.coords); },
     e => { $('speedinfo').textContent = e.code === 1 ? 'GPS aus' : 'kein GPS'; },
     { enableHighAccuracy: true, maximumAge: 1000 });
 } else $('speedinfo').textContent = 'kein GPS';
