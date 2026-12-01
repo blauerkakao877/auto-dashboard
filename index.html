@@ -21,7 +21,7 @@
   .press { transition:transform .12s, filter .12s; } .press:active { transform:scale(.96); filter:brightness(1.2); }
 
   body { display:grid; gap:var(--gap); padding:max(var(--gap), env(safe-area-inset-top)) var(--gap) max(var(--gap), env(safe-area-inset-bottom));
-    grid-template-columns:1fr; grid-template-rows:auto minmax(190px, .9fr) 1.5fr auto; grid-template-areas:"status" "nav" "music" "comm"; }
+    grid-template-columns:1fr; grid-template-rows:auto 1fr auto auto; grid-template-areas:"status" "music" "nav" "comm"; }
   .card { border-radius:var(--r); background:var(--card); border:1px solid var(--line); position:relative; overflow:hidden; min-height:0; }
 
   /* Status: Uhr, Wetter, Tacho */
@@ -105,16 +105,27 @@
   .av.fav { background:linear-gradient(180deg, #5b6472, #353c47); }
   .av.empty { background:none; border:2px dashed #ffffff30; color:var(--dim); }
 
+  @media (orientation:portrait) { /* Navi als eine flache Zeile, damit die Musik-Karte Höhe hat */
+    .gauge { width:clamp(110px, 30vw, 170px); }
+    .nav { flex-direction:row; align-items:center; padding:16px 18px; }
+    .nav .eyebrow { display:none; }
+    .nav > div:first-child { flex:1; }
+    .nav h2 { margin:0 0 2px; font-size:22px; overflow:hidden; text-overflow:ellipsis; }
+    .nav .actions { flex:none; }
+    .btn.primary { flex:none; padding:0 18px; }
+  }
   @media (orientation:portrait) and (max-width:600px) { /* schmales Hochformat: Tasten über die volle Breite */
     .music { grid-template:"cover meta" auto "ctrls ctrls" auto / auto 1fr; row-gap:16px; }
-    .cover { width:min(40cqw, 100cqh - 120px); }
+    .cover { width:min(40cqw, 100cqh - 104px); }
+    @container (max-height:200px) { /* sehr wenig Platz: Cover weg statt abgeschnittenem Text */
+      .music { grid-template:"meta" auto "ctrls" auto / 1fr; row-gap:10px; } .cover { display:none; } .music .eyebrow { display:none; } }
     .meta { align-self:center; }
     .ctrls { justify-content:space-evenly; gap:0; }
-    .ctrls button { width:72px; } .ctrls button.pp { width:88px; }
+    .ctrls button { width:min(72px, 38cqh); } .ctrls button.pp { width:min(88px, 46cqh); }
   }
   @media (orientation:landscape) {
-    body { grid-template-columns:minmax(190px, .75fr) 2fr minmax(104px, .38fr); grid-template-rows:auto 1fr;
-      grid-template-areas:"status nav comm" "status music comm"; }
+    body { grid-template-columns:minmax(190px, .75fr) 2fr minmax(104px, .38fr); grid-template-rows:1fr auto;
+      grid-template-areas:"status music comm" "status nav comm"; }
     .status { flex-direction:column; align-items:stretch; }
     .gauge { width:min(100%, 46vh); }
     .nav { flex-direction:row; align-items:flex-end; }
