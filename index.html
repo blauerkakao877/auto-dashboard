@@ -108,8 +108,7 @@
      Hintergrundbilder (wie .art) blieben dagegen sichtbar. Keine Dauer-Animation am Cover. */
   .cover .pic { position:absolute; inset:0; z-index:1; background:center/cover no-repeat; opacity:0; }
   .music.has-cover .cover .pic { opacity:1; }
-  .cover .pic.swap { animation:coverIn .7s var(--ease); }
-  @keyframes coverIn { from { opacity:0; transform:scale(1.15); } }
+  /* Bewusst keine Einblende-Animation: Samsung Internet startete sie bei jedem Neuzeichnen neu, das Cover blieb beim Abspielen fast unsichtbar. */
   .music > .art { z-index:0; } .music > .cover, .music > .meta, .music > .ctrls { z-index:1; }
   .music.has-cover .cover > svg { display:none; } /* Noten-Platzhalter nur ohne Cover */
   .meta { grid-area:meta; align-self:end; position:relative; min-width:0; display:flex; flex-direction:column; gap:6px; }
@@ -476,7 +475,7 @@ function setCover(url) {
   coverUrl = url;
   if (!url) { $('spCover').style.backgroundImage = ''; return; }
   const pre = new Image();
-  pre.onload = () => { if (coverUrl !== url) return; $('spCover').style.backgroundImage = `url("${url}")`; replay($('spCover')); };
+  pre.onload = () => { if (coverUrl !== url) return; $('spCover').style.backgroundImage = `url("${url}")`; };
   pre.src = url;
 }
 function spRender() {
