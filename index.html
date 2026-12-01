@@ -110,6 +110,7 @@
   @keyframes coverIn { from { opacity:0; transform:scale(1.15); } }
   .cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .cover img:not([src]) { display:none; }
+  .cover img { z-index:1; } .music.has-cover .cover > svg { display:none; } /* Noten-Platzhalter nur ohne Cover */
   .meta { grid-area:meta; align-self:end; position:relative; min-width:0; display:flex; flex-direction:column; gap:6px; }
   .music:not(.live) .meta { align-self:center; }
   .music .eyebrow { color:#8df0b2; }
