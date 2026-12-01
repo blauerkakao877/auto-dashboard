@@ -495,6 +495,13 @@ addEventListener('pointerdown', e => {
 });
 // Kurzes Vibrieren bestätigt jeden Tipp, ohne dass man hinsehen muss (nur Android).
 document.addEventListener('click', e => { if (e.target.closest?.('.press')) try { navigator.vibrate?.(12); } catch {} });
+// Vollbild: Läuft die Seite im normalen Browser (nicht als installierte App), blendet der erste Tipp die Leisten aus.
+// Nach dem Wechsel in eine andere App (Maps, Spotify) endet Vollbild; der nächste Tipp holt es zurück.
+const installed = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+document.addEventListener('click', () => {
+  if (installed() || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+});
 // Offline-Start (z. B. Tiefgarage): Service Worker hält die letzte Version vor.
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 

@@ -1,9 +1,17 @@
 {
+  "id": "./",
   "name": "Auto-Dashboard",
   "short_name": "Auto",
   "start_url": "./",
+  "scope": "./",
   "display": "fullscreen",
-  "background_color": "#07090c",
-  "theme_color": "#07090c",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#05070a",
+  "theme_color": "#05070a",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
 }
