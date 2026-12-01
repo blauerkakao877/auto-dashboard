@@ -207,7 +207,9 @@
 
 <script>
 // Einstellungen leben nur im Browser dieses Handys (localStorage); try/catch, falls Speicher blockiert ist.
-const load = () => { try { return JSON.parse(localStorage.getItem('autodash') || '{}'); } catch { return {}; } };
+// Spotify-Client-ID ist bei PKCE öffentlich (kein Geheimnis); als Standard eingetragen, in ⚙ überschreibbar.
+const SPID_DEFAULT = '5a42e547fe1347d5ae051c2a49deab23';
+const load = () => { let s = {}; try { s = JSON.parse(localStorage.getItem('autodash') || '{}'); } catch {} s.spid ||= SPID_DEFAULT; return s; };
 const save = s => { try { localStorage.setItem('autodash', JSON.stringify(s)); } catch {} };
 const $ = id => document.getElementById(id);
 const plus = '<svg width="24" height="24"><use href="#i-plus"/></svg>';
