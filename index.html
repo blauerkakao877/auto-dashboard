@@ -574,6 +574,17 @@ document.addEventListener('click', () => {
   if (installed() || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
   document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
 });
+// Selbst-Update: Kehrt man zur App zurück (sie lief nur im Hintergrund weiter), prüft sie, ob GitHub eine neuere Seite hat, und lädt neu.
+async function checkUpdate() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-cache' });
+    const remote = new Date(r.headers.get('last-modified')), local = new Date(document.lastModified);
+    if (remote - local > 1000) location.reload(); // >1 s Puffer gegen Rundung
+  } catch {} // offline: einfach weiterlaufen
+}
+document.addEventListener('visibilitychange', checkUpdate);
+setInterval(checkUpdate, 30 * 60e3); // falls die App stundenlang vorne bleibt
 // Offline-Start (z. B. Tiefgarage): Service Worker hält die letzte Version vor.
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 
