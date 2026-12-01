@@ -24,19 +24,9 @@
   .ripple { position:absolute; border-radius:50%; background:#fff; opacity:.28; transform:scale(0); pointer-events:none; animation:ripple .65s ease-out forwards; }
   @keyframes ripple { to { transform:scale(1); opacity:0; } }
 
-  /* Hintergrund: langsam treibende Farbwolken, darüber das verschwommene Album-Cover */
-  .ambient { position:fixed; inset:0; z-index:-1; overflow:hidden; background:var(--bg); }
-  .ambient i { position:absolute; width:70vmax; height:70vmax; border-radius:50%; filter:blur(90px); opacity:.5; will-change:transform; }
-  .ambient .b1 { background:#1e4fd8; left:-25vmax; top:-32vmax; animation:drift1 26s ease-in-out infinite alternate; }
-  .ambient .b2 { background:#0b8f52; right:-30vmax; bottom:-36vmax; animation:drift2 32s ease-in-out infinite alternate; }
-  .ambient .b3 { background:#5b21b6; left:32%; top:38%; width:44vmax; height:44vmax; opacity:.32; animation:drift3 38s ease-in-out infinite alternate; }
-  @keyframes drift1 { to { transform:translate(20vmax, 14vmax) scale(1.15); } }
-  @keyframes drift2 { to { transform:translate(-18vmax, -12vmax) scale(1.2); } }
-  @keyframes drift3 { to { transform:translate(-22vmax, -16vmax) scale(.8); } }
-  .art { position:absolute; inset:-14%; background:center/cover no-repeat; filter:blur(60px) saturate(1.7) brightness(.5); opacity:0; transition:opacity 1.4s; will-change:transform, opacity; }
-  .art.on { opacity:1; animation:artmove 40s ease-in-out infinite alternate; }
-  @keyframes artmove { to { transform:scale(1.18) rotate(4deg); } }
-  .ambient::after { content:""; position:absolute; inset:0; background:radial-gradient(120% 95% at 50% 40%, transparent 35%, #05070ad9); }
+  /* Album-Cover verschwommen als Hintergrund der Spotify-Karte; zwei Ebenen, die überblenden */
+  .art { position:absolute; inset:-40px; background:center/cover no-repeat; filter:blur(40px) saturate(1.5) brightness(.45); opacity:0; transition:opacity 1.2s; pointer-events:none; }
+  .art.on { opacity:1; }
 
   body { display:grid; gap:var(--gap); padding:max(var(--gap), env(safe-area-inset-top)) var(--gap) max(var(--gap), env(safe-area-inset-bottom));
     grid-template-columns:1fr; grid-template-rows:auto 1fr auto auto; grid-template-areas:"status" "music" "nav" "comm"; }
@@ -204,7 +194,6 @@
 </style>
 </head>
 <body>
-<div class="ambient" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><div class="art" id="artA"></div><div class="art" id="artB"></div></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7m0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5"/></symbol>
@@ -249,6 +238,7 @@
 <!-- Spotify-Link fest an die App gebunden; der reine https-Link öffnete in Samsung Internet nur die Website.
      Launcher-Intents gehen nicht: Browser erlauben nur App-Einträge, die für Weblinks freigegeben sind. -->
 <section class="card music" id="music">
+  <div class="art" id="artA" aria-hidden="true"></div><div class="art" id="artB" aria-hidden="true"></div>
   <a class="cover press" href="intent://open.spotify.com/#Intent;scheme=https;package=com.spotify.music;end" aria-label="Spotify öffnen">
     <svg width="48" height="48"><use href="#i-music"/></svg><img id="spCover" alt="">
   </a>
@@ -424,7 +414,7 @@ async function spApi(path, method = 'GET') {
 
 let np = null, npAt = 0; // letzter Stand + Zeitpunkt, damit der Balken zwischen Abfragen weiterläuft
 let lastTrack = null;
-// Cover als Hintergrund der ganzen Seite: zwei Ebenen, die überblenden.
+// Cover als Hintergrund der Spotify-Karte: zwei Ebenen, die überblenden.
 function setArt(url) {
   const a = $('artA'), b = $('artB');
   if (!url) { a.classList.remove('on'); b.classList.remove('on'); return; }
