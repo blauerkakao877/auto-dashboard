@@ -22,97 +22,107 @@
 
   body { display:grid; gap:var(--gap); padding:max(var(--gap), env(safe-area-inset-top)) var(--gap) max(var(--gap), env(safe-area-inset-bottom));
     grid-template-columns:1fr; grid-template-rows:auto minmax(190px, .9fr) 1.5fr auto; grid-template-areas:"status" "nav" "music" "comm"; }
-  @media (orientation:landscape) {
-    body { grid-template-columns:minmax(190px, .75fr) 2fr auto; grid-template-rows:.8fr 1.3fr;
-      grid-template-areas:"status nav comm" "status music comm"; }
-    .status { flex-direction:column; justify-content:space-between; }
-    .nav { flex-direction:row !important; align-items:flex-end; gap:16px; }
-    .nav .actions { flex:none; width:min(300px, 50%); }
-    .comm { grid-template-columns:1fr !important; grid-auto-rows:1fr; gap:2px !important; padding:8px !important; }
-    .contact { justify-content:center; gap:4px !important; padding:0 !important; }
-    .contact .av { width:52px !important; }
-    .contact span { font-size:12px !important; max-width:70px !important; }
-  }
-
   .card { border-radius:var(--r); background:var(--card); border:1px solid var(--line); position:relative; overflow:hidden; min-height:0; }
 
-  /* Status: Uhr + Tacho */
-  .status { grid-area:status; display:flex; align-items:center; justify-content:space-between; gap:var(--gap); padding:18px 20px; }
-  .status { container-type:inline-size; }
+  /* Status: Uhr, Wetter, Tacho */
+  .status { grid-area:status; display:flex; align-items:center; justify-content:space-between; gap:var(--gap); padding:18px 20px; container-type:inline-size; }
   #clock { font-size:clamp(34px, 28cqi, 68px); font-weight:700; letter-spacing:-.03em; line-height:1; font-variant-numeric:tabular-nums; }
-  #date { color:var(--dim); font-size:15px; margin-top:4px; }
+  #date { color:var(--dim); font-size:16px; margin-top:6px; white-space:nowrap; }
   #wx { font-size:17px; font-weight:600; margin-top:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #wx:empty { display:none; }
+  #wx.ice { color:#9fd4ff; }
   /* Nachtmodus: alles gedimmt, damit nichts blendet */
   body { transition:filter 1.5s; } body.night { filter:brightness(.6) saturate(.75); }
-  .gauge { position:relative; width:clamp(110px, 26vw, 170px); aspect-ratio:1; flex:none; align-self:center; }
-  .gauge svg { width:100%; height:100%; transform:rotate(135deg); }
+  .gauge { position:relative; width:clamp(120px, 36vw, 180px); aspect-ratio:1; flex:none; align-self:center; container-type:inline-size; }
+  .gauge svg { width:100%; height:100%; }
+  .gauge > svg { transform:rotate(135deg); }
   .gauge .track, .gauge .val { fill:none; stroke-width:9; stroke-linecap:round; stroke-dasharray:198 264; }
   .gauge .track { stroke:#ffffff14; }
   .gauge .val { stroke:url(#gg); stroke-dasharray:0 264; opacity:0; transition:stroke-dasharray .6s ease; }
-  .gauge .num { position:absolute; inset:0; display:grid; place-content:center; text-align:center; }
-  #speed { font-size:clamp(34px, 8vw, 52px); font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
-  #speedinfo { color:var(--dim); font-size:13px; margin-top:2px; }
-  #gear { position:absolute; right:10px; bottom:10px; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; color:var(--dim); background:#ffffff0a; z-index:1; }
-  .status .top { width:100%; }
-  @media (orientation:portrait) { .status .top { width:auto; } #gear { position:static; margin-top:10px; } }
+  .gauge .num { position:absolute; inset:0 0 6cqi; display:grid; place-content:center; text-align:center; }
+  #speed { font-size:36cqi; font-weight:800; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+  #speedinfo { color:var(--dim); font-size:max(14px, 9cqi); margin-top:2px; }
+  /* Zahnrad sitzt in der Lücke des Tacho-Bogens: aus dem Weg, kein Platzbedarf */
+  #gear { position:absolute; left:50%; bottom:-8px; translate:-50% 0; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; color:#5f6875; }
 
   /* Navigation */
   .nav { grid-area:nav; background:radial-gradient(120% 90% at 100% 0%, #3d8bff55, transparent 60%), linear-gradient(160deg, #10203f, #0b1220);
-    display:flex; flex-direction:column; justify-content:space-between; padding:22px; }
+    display:flex; flex-direction:column; justify-content:space-between; gap:14px; padding:22px; container-type:inline-size; }
   .nav::before { content:""; position:absolute; inset:0; opacity:.5; pointer-events:none;
     background:linear-gradient(#ffffff08 1px, transparent 1px) 0 0/34px 34px, linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0/34px 34px;
     mask:radial-gradient(circle at 75% 35%, #000, transparent 70%); }
+  .nav > div:first-child { position:relative; min-width:0; }
   .eyebrow { font-size:13px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#9fc3ff; display:flex; align-items:center; gap:8px; }
-  .nav h2 { margin:8px 0 2px; font-size:clamp(26px, 5vw, 36px); letter-spacing:-.02em; }
-  #homeSub { color:#b5c6e0; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nav h2 { margin:8px 0 2px; font-size:clamp(24px, 7cqi, 36px); letter-spacing:-.02em; white-space:nowrap; }
+  #homeSub { color:#b5c6e0; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .actions { display:flex; gap:10px; position:relative; }
-  .btn { flex:1; height:60px; border-radius:18px; display:flex; align-items:center; justify-content:center; gap:10px; font-size:18px; font-weight:650; }
+  .btn { flex:1; height:68px; border-radius:20px; display:flex; align-items:center; justify-content:center; gap:10px; font-size:19px; font-weight:650; }
   .btn.primary { background:linear-gradient(180deg, var(--blue), var(--blue2)); box-shadow:0 8px 24px #1c4fd866; }
-  .btn.ghost { flex:none; width:60px; background:#ffffff14; }
-  /* Musik */
+  .btn.ghost { flex:none; width:68px; background:#ffffff14; }
+
+  /* Musik: Cover | Titel darüber, Tasten darunter. touch-action, damit Wischen (vor/zurück) ankommt. */
   .music { grid-area:music; background:radial-gradient(110% 90% at 0% 100%, #1ed76040, transparent 60%), linear-gradient(200deg, #0f2419, #0a120e);
-    display:grid; grid-template-columns:auto 1fr; align-items:center; gap:clamp(14px, 3vw, 24px); padding:18px; container-type:size; }
+    display:grid; grid-template:"cover meta" auto "cover ctrls" auto / auto 1fr; align-content:center; align-items:center;
+    column-gap:clamp(14px, 3vw, 24px); row-gap:8px; padding:18px; container-type:size; touch-action:pan-y; }
   #spBg { position:absolute; inset:-40px; background:center/cover; filter:blur(40px) brightness(.4) saturate(1.4); opacity:0; transition:opacity .6s; }
   .music.has-cover #spBg { opacity:1; }
-  .cover { position:relative; width:min(100cqh - 36px, 40cqw); aspect-ratio:1; border-radius:20px; overflow:hidden; display:grid; place-items:center;
+  .cover { grid-area:cover; position:relative; width:min(100cqh, 34cqw); aspect-ratio:1; border-radius:20px; overflow:hidden; display:grid; place-items:center;
     background:linear-gradient(145deg, #1f5b3a, #0d2a1a); color:var(--green); box-shadow:0 12px 32px #0008; }
   .cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .cover img:not([src]) { display:none; }
-  .meta { position:relative; min-width:0; display:flex; flex-direction:column; gap:6px; }
+  .meta { grid-area:meta; align-self:end; position:relative; min-width:0; display:flex; flex-direction:column; gap:6px; }
+  .music:not(.live) .meta { align-self:center; }
   .music .eyebrow { color:#7ee8a6; }
   #spTitle { font-size:clamp(22px, 4.2vw, 34px); font-weight:750; letter-spacing:-.02em; line-height:1.1;
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  #spArtist { color:#c4d3c9; font-size:clamp(15px, 2.6vw, 19px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #spArtist { color:#c4d3c9; font-size:clamp(16px, 2.6vw, 19px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .bar { height:6px; border-radius:3px; background:#ffffff26; overflow:hidden; margin-top:8px; }
   .bar i { display:block; height:100%; width:0; background:#fff; border-radius:3px; transition:width 1s linear; }
-  .times { display:flex; justify-content:space-between; color:#c4d3c9; font-size:13px; font-variant-numeric:tabular-nums; }
-  .ctrls { display:flex; align-items:center; gap:clamp(10px, 3vw, 22px); margin-top:6px; }
-  .ctrls button { width:54px; height:54px; border-radius:50%; display:grid; place-items:center; background:#ffffff1a; }
-  .ctrls button.pp { width:68px; height:68px; background:var(--green); color:#04120a; box-shadow:0 8px 24px #1ed76055; }
-  #spConnect { align-self:flex-start; margin-top:10px; padding:14px 20px; border-radius:16px; background:var(--green); color:#04120a; font-weight:700; font-size:16px; }
-  @container (max-height:280px) { /* flache Karte im Querformat: kompakter */
-    .meta { gap:3px; } #spTitle { -webkit-line-clamp:1; font-size:26px; } #spArtist { font-size:15px; }
-    .bar { margin-top:4px; } .ctrls { margin-top:2px; }
-    .ctrls button { width:44px; height:44px; } .ctrls button.pp { width:54px; height:54px; } }
+  .times { display:flex; justify-content:space-between; color:#c4d3c9; font-size:14px; margin-top:4px; font-variant-numeric:tabular-nums; }
+  /* Tasten so groß wie die Karte erlaubt: blind treffbar */
+  .ctrls { grid-area:ctrls; align-self:start; position:relative; display:flex; align-items:center; gap:clamp(8px, 3cqw, 26px); }
+  .ctrls button { width:min(64px, 36cqh); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; background:#ffffff24; }
+  .ctrls button.pp { width:min(80px, 42cqh); background:var(--green); color:#04120a; box-shadow:0 8px 24px #1ed76055; }
+  #spConnect { align-self:flex-start; margin-top:10px; padding:18px 22px; border-radius:18px; background:var(--green); color:#04120a; font-weight:700; font-size:17px; }
+  @container (max-height:280px) { /* flache Karte im Querformat: Zeiten weg, eine Titelzeile */
+    .meta { gap:3px; } #spTitle { -webkit-line-clamp:1; font-size:26px; } #spArtist { font-size:16px; } .bar { margin-top:4px; } .times { display:none; } }
+  @container (max-height:170px) { .music .eyebrow { display:none; } }
   .music:not(.live) .live-only, .music.live .off-only { display:none !important; }
-  .eq { display:flex; align-items:flex-end; gap:3px; height:34px; }
+  .eq { display:flex; align-items:flex-end; gap:3px; height:12px; }
   .music:not(.playing) .eq i { animation-play-state:paused; }
-  .eq i { width:3px !important; }
-  .eq i { width:6px; border-radius:3px; background:var(--green); animation:eq 1.1s ease-in-out infinite; }
-  .eq i:nth-child(2) { animation-delay:-.3s } .eq i:nth-child(3) { animation-delay:-.6s } .eq i:nth-child(4) { animation-delay:-.9s }
+  .eq i { width:3px; border-radius:3px; background:var(--green); animation:eq 1.1s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay:-.3s } .eq i:nth-child(3) { animation-delay:-.6s }
   @keyframes eq { 0%,100% { height:25% } 50% { height:100% } }
   @media (prefers-reduced-motion:reduce) { .eq i { animation:none; height:60% } }
 
-  /* Kommunikation */
-  .comm { grid-area:comm; display:grid; grid-template-columns:repeat(4, 1fr); gap:var(--gap); padding:14px; }
-  .contact { display:flex; flex-direction:column; align-items:center; gap:8px; padding:6px 0; min-width:0; }
-  .contact .av { width:clamp(54px, 13vw, 66px); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; font-size:22px; font-weight:700; }
-  .contact span { font-size:14px; color:var(--dim); max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* Kommunikation: die ganze Kachel ist das Tippziel */
+  .comm { grid-area:comm; display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; padding:10px; container-type:inline-size; }
+  .contact { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:6px 0; min-width:0; border-radius:20px; }
+  .contact .av { width:clamp(60px, 16vw, 72px); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; font-size:24px; font-weight:700; }
+  .contact > span:last-child { font-size:15px; color:#aab3bf; max-width:100%; padding:0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .av.call { background:linear-gradient(180deg, #34c759, #1f8f3d); }
   .av.wa { background:linear-gradient(180deg, #25d366, #128c4f); }
   .av.fav { background:linear-gradient(180deg, #5b6472, #353c47); }
   .av.empty { background:none; border:2px dashed #ffffff30; color:var(--dim); }
+
+  @media (orientation:portrait) and (max-width:600px) { /* schmales Hochformat: Tasten über die volle Breite */
+    .music { grid-template:"cover meta" auto "ctrls ctrls" auto / auto 1fr; row-gap:16px; }
+    .cover { width:min(40cqw, 100cqh - 120px); }
+    .meta { align-self:center; }
+    .ctrls { justify-content:space-evenly; gap:0; }
+    .ctrls button { width:72px; } .ctrls button.pp { width:88px; }
+  }
+  @media (orientation:landscape) {
+    body { grid-template-columns:minmax(190px, .75fr) 2fr minmax(104px, .38fr); grid-template-rows:auto 1fr;
+      grid-template-areas:"status nav comm" "status music comm"; }
+    .status { flex-direction:column; align-items:stretch; }
+    .gauge { width:min(100%, 46vh); }
+    .nav { flex-direction:row; align-items:flex-end; }
+    .nav .actions { flex:none; width:min(260px, 46%); }
+    .comm { grid-template-columns:1fr; grid-auto-rows:1fr; gap:0; padding:6px; }
+    .contact { gap:4px; padding:0; }
+    .contact .av { width:min(76px, 14.5vh, 62cqi); }
+  }
 
   dialog { background:#151a21; color:var(--fg); border:1px solid var(--line); border-radius:24px; width:min(520px, 94vw); padding:22px; }
   dialog::backdrop { background:#000b; backdrop-filter:blur(4px); }
@@ -144,24 +154,22 @@
 </svg>
 
 <section class="card status">
-  <div class="top">
-    <div><div id="clock">--:--</div><div id="date"></div><div id="wx"></div></div>
-    <button id="gear" class="press" aria-label="Einstellungen"><svg width="22" height="22"><use href="#i-gear"/></svg></button>
-  </div>
-  <div class="gauge" aria-label="Geschwindigkeit">
-    <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="val" id="arc" cx="50" cy="50" r="42"/></svg>
+  <div><div id="clock">--:--</div><div id="date"></div><div id="wx"></div></div>
+  <div class="gauge">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="42"/><circle class="val" id="arc" cx="50" cy="50" r="42"/></svg>
     <div class="num"><div id="speed">--</div><div id="speedinfo">km/h</div></div>
+    <button id="gear" class="press" aria-label="Einstellungen"><svg width="22" height="22"><use href="#i-gear"/></svg></button>
   </div>
 </section>
 
 <section class="card nav">
-  <div style="position:relative">
+  <div>
     <div class="eyebrow"><svg width="16" height="16"><use href="#i-home"/></svg>Navigation</div>
     <h2>Nach Hause</h2>
     <div id="homeSub">Adresse festlegen</div>
   </div>
   <div class="actions">
-    <a class="btn primary press" id="home" href="#"><svg width="22" height="22"><use href="#i-go"/></svg>Route starten</a>
+    <a class="btn primary press" id="home" href="#"><svg width="22" height="22"><use href="#i-go"/></svg>Start</a>
     <a class="btn ghost press" href="https://www.google.com/maps" aria-label="Google Maps öffnen"><svg width="24" height="24"><use href="#i-map"/></svg></a>
   </div>
 </section>
@@ -174,16 +182,16 @@
     <svg width="48" height="48"><use href="#i-music"/></svg><img id="spCover" alt="">
   </a>
   <div class="meta">
-    <div class="eyebrow"><span class="eq" style="height:12px" aria-hidden="true"><i></i><i></i><i></i></span><span id="spState">Spotify</span></div>
+    <div class="eyebrow"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="spState">Spotify</span></div>
     <div id="spTitle">Spotify</div>
     <div id="spArtist">Tippe aufs Cover, um Spotify zu öffnen</div>
     <div class="live-only"><div class="bar"><i id="spBar"></i></div><div class="times"><span id="spPos">0:00</span><span id="spDur">0:00</span></div></div>
-    <div class="ctrls live-only">
-      <button class="press" data-cmd="previous" aria-label="Zurück"><svg width="24" height="24"><use href="#i-prev"/></svg></button>
-      <button class="press pp" id="spPP" aria-label="Play/Pause"><svg width="30" height="30"><use id="spPPi" href="#i-play"/></svg></button>
-      <button class="press" data-cmd="next" aria-label="Weiter"><svg width="24" height="24"><use href="#i-next"/></svg></button>
-    </div>
     <button class="press off-only" id="spConnect" hidden>Mit Spotify verbinden</button>
+  </div>
+  <div class="ctrls live-only">
+    <button class="press" data-cmd="previous" aria-label="Zurück"><svg width="28" height="28"><use href="#i-prev"/></svg></button>
+    <button class="press pp" id="spPP" aria-label="Play/Pause"><svg width="34" height="34"><use id="spPPi" href="#i-play"/></svg></button>
+    <button class="press" data-cmd="next" aria-label="Weiter"><svg width="28" height="28"><use href="#i-next"/></svg></button>
   </div>
 </section>
 
@@ -246,15 +254,15 @@ apply();
 function tick() {
   const d = new Date();
   $('clock').textContent = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  $('date').textContent = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('date').textContent = d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' });
 }
 tick(); setInterval(tick, 1000);
 
 // Wetter (Open-Meteo, ohne Key) am GPS-Standort, alle 15 min; liefert auch Tag/Nacht für den Nachtmodus.
-const WX = [[0, '☀️', 'Klar'], [2, '🌤️', 'Leicht bewölkt'], [3, '☁️', 'Bewölkt'], [48, '🌫️', 'Nebel'], [57, '🌦️', 'Niesel'],
-  [67, '🌧️', 'Regen'], [77, '🌨️', 'Schnee'], [82, '🌧️', 'Schauer'], [86, '🌨️', 'Schneeschauer'], [99, '⛈️', 'Gewitter']];
+const WX = [[0, '☀️', 'Klar'], [2, '🌤️', 'Heiter'], [3, '☁️', 'Bewölkt'], [48, '🌫️', 'Nebel'], [57, '🌦️', 'Niesel'],
+  [67, '🌧️', 'Regen'], [77, '🌨️', 'Schnee'], [82, '🌧️', 'Schauer'], [86, '🌨️', 'Schnee'], [99, '⛈️', 'Gewitter']];
 const wxInfo = c => WX.find(([max]) => c <= max) || WX.at(-1);
-console.assert(wxInfo(0)[2] === 'Klar' && wxInfo(1)[2] === 'Leicht bewölkt' && wxInfo(63)[2] === 'Regen' && wxInfo(95)[2] === 'Gewitter', 'wx self-check');
+console.assert(wxInfo(0)[2] === 'Klar' && wxInfo(1)[2] === 'Heiter' && wxInfo(63)[2] === 'Regen' && wxInfo(95)[2] === 'Gewitter', 'wx self-check');
 let wxAt = -Infinity, isDay = null, isDayAt = 0;
 async function weather(c) {
   if (Date.now() - wxAt < 15 * 60e3) return;
@@ -264,7 +272,9 @@ async function weather(c) {
       + c.latitude.toFixed(2) + '&longitude=' + c.longitude.toFixed(2));
     const cur = (await r.json()).current, [, icon, text] = wxInfo(cur.weather_code);
     isDay = !!cur.is_day; isDayAt = Date.now();
-    $('wx').textContent = (!isDay && cur.weather_code <= 2 ? '🌙' : icon) + ' ' + Math.round(cur.temperature_2m) + '° · ' + text;
+    const ice = cur.temperature_2m <= 3; // wie die Schneeflocke im Kombiinstrument
+    $('wx').classList.toggle('ice', ice);
+    $('wx').textContent = (ice ? '❄️' : !isDay && cur.weather_code <= 2 ? '🌙' : icon) + ' ' + Math.round(cur.temperature_2m) + '° · ' + (ice ? 'Glätte' : text);
     night();
   } catch { wxAt = Date.now() - 14 * 60e3; } // offline: in 1 min nochmal
 }
@@ -283,7 +293,7 @@ function show(v) { $('speed').textContent = v ?? '--'; $('arc').style.strokeDash
 if ('geolocation' in navigator) {
   navigator.geolocation.watchPosition(
     p => { show(kmh(p.coords.speed)); $('speedinfo').textContent = 'km/h'; weather(p.coords); },
-    e => { $('speedinfo').textContent = e.code === 1 ? 'GPS aus' : 'kein GPS'; },
+    e => { show(null); $('speedinfo').textContent = e.code === 1 ? 'GPS aus' : 'kein GPS'; }, // kein veraltetes Tempo stehen lassen
     { enableHighAccuracy: true, maximumAge: 1000 });
 } else $('speedinfo').textContent = 'kein GPS';
 
@@ -363,6 +373,14 @@ async function spCmd(cmd) {
 $('spConnect').onclick = spLogin;
 $('spPP').onclick = () => spCmd(np?.is_playing ? 'pause' : 'play');
 document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => spCmd(b.dataset.cmd));
+// Wischen über die Musik-Karte = nächster/vorheriger Titel, ohne eine Taste treffen zu müssen.
+let swX = null, swiped = false;
+$('music').addEventListener('pointerdown', e => { swX = e.clientX; swiped = false; });
+$('music').addEventListener('pointerup', e => {
+  if (swX != null && Math.abs(e.clientX - swX) > 70 && tok.get()) { swiped = true; spCmd(e.clientX < swX ? 'next' : 'previous'); }
+  swX = null;
+});
+$('music').addEventListener('click', e => { if (swiped) { e.preventDefault(); e.stopPropagation(); swiped = false; } }, true); // Wisch ist kein Tipp
 
 (async () => {
   const code = new URLSearchParams(location.search).get('code');
@@ -375,6 +393,11 @@ document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => spCmd(b.d
   setInterval(spPoll, 5000); setInterval(spTick, 1000);
   document.addEventListener('visibilitychange', spPoll);
 })();
+
+// Kurzes Vibrieren bestätigt jeden Tipp, ohne dass man hinsehen muss (nur Android).
+document.addEventListener('click', e => { if (e.target.closest?.('.press')) try { navigator.vibrate?.(12); } catch {} });
+// Offline-Start (z. B. Tiefgarage): Service Worker hält die letzte Version vor.
+navigator.serviceWorker?.register('sw.js').catch(() => {});
 
 // Bildschirm anlassen, solange die App offen ist (geht nur über https).
 async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
