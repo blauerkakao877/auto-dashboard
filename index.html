@@ -459,18 +459,30 @@ const WX = [[0, '☀️', 'Klar'], [2, '🌤️', 'Heiter'], [3, '☁️', 'Bew�
   [67, '🌧️', 'Regen'], [77, '🌨️', 'Schnee'], [82, '🌧️', 'Schauer'], [86, '🌨️', 'Schnee'], [99, '⛈️', 'Gewitter']];
 const wxInfo = c => WX.find(([max]) => c <= max) || WX.at(-1);
 console.assert(wxInfo(0)[2] === 'Klar' && wxInfo(1)[2] === 'Heiter' && wxInfo(63)[2] === 'Regen' && wxInfo(95)[2] === 'Gewitter', 'wx self-check');
+// Regen in den nächsten 2 h aus der 15-Minuten-Vorhersage; nichts melden, wenn es schon regnet.
+const WET = c => c >= 51 && c <= 67 || c >= 80 && c <= 82 || c >= 95;
+function rainStart(times, mm, now, code) {
+  if (!times || !mm || WET(code)) return null;
+  for (let i = 0; i < times.length; i++) if (times[i] * 1000 >= now - 15 * 60e3 && mm[i] >= .1) return times[i] * 1000;
+  return null;
+}
+console.assert(rainStart([0, 900, 1800], [0, .3, 1], 0, 1) === 900e3 && rainStart([0, 900], [0, 0], 0, 1) === null && rainStart([0, 900], [0, 1], 0, 61) === null, 'rainStart self-check');
 let wxAt = -Infinity, isDay = null, isDayAt = 0;
 async function weather(c) {
   if (Date.now() - wxAt < 15 * 60e3) return;
   wxAt = Date.now();
   try {
-    const r = await fetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day&latitude='
+    // timeformat=unixtime: sonst liefert Open-Meteo GMT-Zeiten und "Regen ab" wäre eine Stunde daneben
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day&minutely_15=precipitation&forecast_minutely_15=8&timeformat=unixtime&latitude='
       + c.latitude.toFixed(2) + '&longitude=' + c.longitude.toFixed(2));
-    const cur = (await r.json()).current, [, icon, text] = wxInfo(cur.weather_code);
+    const j = await r.json(), cur = j.current, [, icon, text] = wxInfo(cur.weather_code);
+    const rainAt = rainStart(j.minutely_15?.time, j.minutely_15?.precipitation, Date.now(), cur.weather_code);
+    const rain = rainAt && (rainAt - Date.now() < 5 * 60e3 ? 'Regen gleich' : 'Regen ab ' + new Date(rainAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
     isDay = !!cur.is_day; isDayAt = Date.now();
     const ice = cur.temperature_2m <= 3; // wie die Schneeflocke im Kombiinstrument
-    $('wx').classList.toggle('ice', ice);
-    $('wx').textContent = (ice ? '❄️' : !isDay && cur.weather_code <= 2 ? '🌙' : icon) + ' ' + Math.round(cur.temperature_2m) + '° · ' + (ice ? 'Glätte' : text);
+    $('wx').classList.toggle('ice', ice || !!rain);
+    $('wx').textContent = (ice ? '❄️' : rain ? '☔' : !isDay && cur.weather_code <= 2 ? '🌙' : icon) + ' ' + Math.round(cur.temperature_2m) + '° · '
+      + [ice && 'Glätte', rain || !ice && text].filter(Boolean).join(' · ');
     night();
   } catch { wxAt = Date.now() - 14 * 60e3; } // offline: in 1 min nochmal
 }
