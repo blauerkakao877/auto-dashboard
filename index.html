@@ -114,6 +114,23 @@
   .nav h2 { margin:8px 0 2px; font-size:clamp(24px, 7cqi, 36px); letter-spacing:-.02em; white-space:nowrap; }
   #homeSub { color:color-mix(in srgb, var(--accent) 15%, #dde3ea); font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .actions { display:flex; gap:10px; position:relative; }
+  .etaShort { display:none; margin-left:10px; color:var(--dim); font-size:.78em; font-weight:600; }
+  body.driving .etaShort:not(:empty) { display:inline; }
+  .nav > .dots { position:absolute; left:50%; bottom:5px; translate:-50% 0; display:flex; gap:6px; }
+  .dots i { width:6px; height:6px; border-radius:50%; background:#ffffff38; }
+  .dots i.on { background:var(--fg); }
+  .nav { touch-action:pan-y; } /* Wischen wechselt das Ziel */
+  /* Unterwegs-Menü */
+  .sheethead { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .sheethead h3 { margin:0; }
+  .sheethead button { width:42px; height:42px; border-radius:50%; background:#ffffff14; font-size:18px; }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; height:96px; border-radius:20px; background:#ffffff12; font-size:34px; line-height:1; }
+  .tile span { font-size:16px; font-weight:650; }
+  .wide { display:flex; align-items:center; justify-content:center; gap:10px; height:60px; margin-top:10px; border-radius:18px; background:#ffffff12; font-size:17px; font-weight:650; }
+  .wide.share { background:color-mix(in srgb, #25d366 24%, transparent); }
+  .wide[hidden] { display:none; }
+  @media (orientation:landscape) { .tiles { grid-template-columns:repeat(4, 1fr); } .tile { height:84px; } }
   .btn { flex:1; height:68px; border-radius:20px; display:flex; align-items:center; justify-content:center; gap:10px; font-size:19px; font-weight:650; }
   .btn.primary { background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), color-mix(in srgb, var(--accent) 78%, #000)); color:var(--on-accent);
     box-shadow:inset 0 1px 0 #ffffff59, 0 10px 28px color-mix(in srgb, var(--accent) 50%, transparent); }
@@ -323,13 +340,14 @@
   </svg>
   <div>
     <div class="eyebrow"><svg width="16" height="16"><use href="#i-home"/></svg>Navigation</div>
-    <h2>Nach Hause</h2>
+    <h2><span id="destName">Nach Hause</span><span class="etaShort" id="etaShort"></span></h2>
     <div id="homeSub">Adresse festlegen</div>
   </div>
   <div class="actions">
     <a class="btn primary press" id="home" href="#"><svg width="22" height="22"><use href="#i-go"/></svg>Start</a>
-    <a class="btn ghost press" href="https://www.google.com/maps" aria-label="Google Maps öffnen"><svg width="24" height="24"><use href="#i-map"/></svg></a>
+    <button class="btn ghost press" id="nearBtn" aria-label="Unterwegs: Tanken, Parken, Rast, Essen, Karte"><svg width="24" height="24"><use href="#i-map"/></svg></button>
   </div>
+  <div class="dots" id="destDots" aria-hidden="true"></div>
 </section>
 
 <!-- Spotify-Link fest an die App gebunden; der reine https-Link öffnete in Samsung Internet nur die Website.
@@ -358,6 +376,18 @@
   <a class="contact press" id="fav1" href="#"><span class="av"></span><span class="n"></span></a>
   <a class="contact press" id="fav2" href="#"><span class="av"></span><span class="n"></span></a>
 </section>
+
+<dialog id="near">
+  <form method="dialog" class="sheethead"><h3>Unterwegs</h3><button value="x" aria-label="Schließen">✕</button></form>
+  <div class="tiles">
+    <a class="tile press" data-q="Tankstelle">⛽<span>Tanken</span></a>
+    <a class="tile press" data-q="Parkplatz">🅿️<span>Parken</span></a>
+    <a class="tile press" data-q="Raststätte">☕<span>Rast</span></a>
+    <a class="tile press" data-q="Restaurant">🍔<span>Essen</span></a>
+  </div>
+  <a class="wide press share" id="shareEta" hidden>📤 <span id="shareTxt">Ankunft teilen</span></a>
+  <a class="wide press" href="https://www.google.com/maps">🗺️ <span>Karte öffnen</span></a>
+</dialog>
 
 <dialog id="settings">
   <form method="dialog">
@@ -393,8 +423,6 @@ const plus = '<svg width="24" height="24"><use href="#i-plus"/></svg>';
 function apply() {
   const s = load(), acc = s.accent || AMBIENT[0][1], root = document.documentElement.style;
   root.setProperty('--ambient', acc); root.setProperty('--on-ambient', onColor(acc));
-  $('home').href = s.home ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(s.home) : '#';
-  $('homeSub').textContent = s.home || 'Adresse festlegen';
   for (const i of [1, 2]) {
     const n = s['f' + i + 'n'], t = s['f' + i + 't'], el = $('fav' + i), av = el.querySelector('.av');
     el.href = t ? 'tel:' + t.replace(/[^\d+]/g, '') : '#';
@@ -438,7 +466,7 @@ $('settings').addEventListener('close', () => {
 apply();
 
 // Uhr: nur geänderte Ziffern werden ersetzt, damit genau sie neu einblenden.
-let clockStr = '';
+let clockStr = '', navReady = false;
 const greet = h => h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
 console.assert(greet(3) === 'Gute Nacht' && greet(8) === 'Guten Morgen' && greet(17) === 'Guten Tag' && greet(23) === 'Guten Abend', 'greet self-check');
 function tick() {
@@ -449,6 +477,7 @@ function tick() {
     c.children[i] ? c.replaceChild(sp, c.children[i]) : c.append(sp);
   });
   clockStr = t;
+  if (typeof renderNav === 'function' && navReady) renderNav();
   $('greet').textContent = greet(d.getHours());
   $('date').textContent = d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' });
 }
@@ -588,6 +617,108 @@ $('gauge').addEventListener('click', e => {
   if (e.target.closest('#gear')) return; // Zahnrad öffnet nur die Einstellungen
   const st = $('status'); st.classList.toggle('trip'); renderTrip(lastFix);
   replay(st.querySelector(st.classList.contains('trip') ? '.tripview' : '.clockview'));
+});
+
+// ---- Ziele: Zuhause + bis zu 3 weitere; Wischen über die Navi-Karte wechselt ----
+const dests = () => { const s = load();
+  return [{ n: 'Nach Hause', a: s.home, home: true }, ...[1, 2, 3].map(i => ({ n: s['d' + i + 'n'] || 'Ziel ' + i, a: s['d' + i + 'a'] }))].filter(x => x.a); };
+let destIx = 0; try { destIx = +localStorage.getItem('autodest') || 0; } catch {}
+let geoCache = {}; try { geoCache = JSON.parse(localStorage.getItem('autogeo') || '{}'); } catch {}
+let eta = null; // { key, dur, distM, at, from }
+const clock = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const dur = ms => ms < 3600e3 ? Math.max(1, Math.round(ms / 60e3)) + ' min' : hm(ms) + ' h';
+function renderNav() {
+  const ds = dests(); if (destIx >= ds.length) destIx = 0;
+  const dst = ds[destIx], e = dst && eta?.key === dst.a ? eta : null, here = e && e.distM < 300;
+  txt('destName', dst?.n || 'Nach Hause');
+  txt('homeSub', !dst ? 'Adresse festlegen' : e && !here ? 'ca. ' + dur(e.dur) + ' · an ' + clock(Date.now() + e.dur) : dst.a);
+  txt('etaShort', e && !here ? dur(e.dur) : '');
+  $('home').href = dst ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(dst.a) : '#';
+  $('destDots').innerHTML = ds.length > 1 ? ds.map((_, i) => `<i${i === destIx ? ' class="on"' : ''}></i>`).join('') : '';
+  // Ankunft teilen: WhatsApp öffnet sich mit fertigem Text, man wählt nur noch den Kontakt
+  $('shareEta').hidden = !e || here;
+  if (e && !here) { const at = clock(Date.now() + e.dur);
+    txt('shareTxt', 'Ankunft teilen · ' + at);
+    $('shareEta').href = 'intent://send?text=' + encodeURIComponent('Bin ca. ' + at + (dst.home ? ' zu Hause' : ' da') + ' 🚗') + '#Intent;scheme=whatsapp;package=com.whatsapp;end'; }
+}
+function pickDest(i) {
+  const n = dests().length; if (n < 2) return;
+  destIx = (i + n) % n; try { localStorage.setItem('autodest', destIx); } catch {}
+  eta = null; renderNav(); replay($('destName')); replay($('homeSub'));
+  if (lastFix) safe(() => updEta(lastFix, true));
+}
+let nvX = null, nvSwiped = false;
+document.querySelector('.nav').addEventListener('pointerdown', e => { nvX = e.clientX; nvSwiped = false; });
+document.querySelector('.nav').addEventListener('pointerup', e => {
+  if (nvX != null && Math.abs(e.clientX - nvX) > 60) { nvSwiped = true; pickDest(destIx + (e.clientX < nvX ? 1 : -1)); }
+  nvX = null;
+});
+document.querySelector('.nav').addEventListener('click', e => { if (nvSwiped) { e.preventDefault(); e.stopPropagation(); nvSwiped = false; } }, true);
+
+// Adressen → Koordinaten über OpenStreetMap (Nominatim): einmal pro Adresse, max. 1 Anfrage/s, bevorzugt in der Nähe
+// (Adressen ohne Ort wie "Musterstr 1" sonst mehrdeutig). Ergebnis steht in ⚙ unter der Adresse, damit Fehltreffer auffallen.
+let geoQueue = Promise.resolve();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function nominatim(addr, box) {
+  const q = new URLSearchParams({ format: 'jsonv2', limit: '1', 'accept-language': 'de', q: addr });
+  if (box) { q.set('viewbox', box.join(',')); q.set('bounded', '1'); }
+  const r = await fetch('https://nominatim.openstreetmap.org/search?' + q, { signal: AbortSignal.timeout(10e3) });
+  const j = await r.json(); return Array.isArray(j) && j[0] ? j[0] : null;
+}
+function geocode(addr, near) {
+  return geoQueue = geoQueue.then(async () => {
+    try {
+      const box = near && [near.lon - .7, near.lat + .45, near.lon + .7, near.lat - .45]; // ca. 50 km um den Standort
+      let hit = box && await nominatim(addr, box);
+      if (!hit) { if (box) await sleep(1100); hit = await nominatim(addr); }
+      geoCache[addr] = hit ? { lat: +hit.lat, lon: +hit.lon, name: hit.display_name.split(', ').slice(0, 4).join(', ') } : { miss: true };
+      try { localStorage.setItem('autogeo', JSON.stringify(geoCache)); } catch {}
+    } catch {} // offline: beim nächsten Mal erneut
+    await sleep(1100);
+  });
+}
+const geoTried = new Set();
+function geocodeMissing(near) {
+  for (const x of dests()) if (!geoCache[x.a] && !geoTried.has(x.a)) { geoTried.add(x.a); geocode(x.a, near).then(() => { renderNav(); if (lastFix) safe(() => updEta(lastFix, true)); }); }
+}
+onSettingsOpen.push(() => {
+  const s = load();
+  for (const el of document.querySelectorAll('#settings .geo')) {
+    const a = s[el.dataset.geo], g = a && geoCache[a];
+    el.textContent = !a ? '' : !g ? 'Wird gesucht, sobald GPS da ist' : g.miss ? '⚠️ Nicht gefunden – Ort ergänzen?' : '📍 ' + g.name;
+    el.classList.toggle('bad', !!g?.miss);
+  }
+});
+onSettingsSave.push(() => { geoTried.clear(); renderNav(); geocodeMissing(lastFix); });
+
+// Fahrzeit zum aktiven Ziel (OSRM, ohne Verkehr → "ca."): nur sichtbar, gedrosselt.
+async function updEta(f, force) {
+  const dst = dests()[destIx], g = dst && geoCache[dst.a];
+  if (!g || g.miss || document.hidden) return;
+  if (!force && eta?.key === dst.a) { const moved = dist(eta.from, f), age = f.t - eta.at;
+    if (!(moved > 1000 && age > 30e3 || moved > 150 && age > 180e3)) return; }
+  eta = { ...(eta?.key === dst.a ? eta : {}), key: dst.a, at: f.t, from: { lat: f.lat, lon: f.lon } }; // Drossel sofort setzen, auch wenn die Anfrage scheitert
+  const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${f.lon},${f.lat};${g.lon},${g.lat}?overview=false`, { signal: AbortSignal.timeout(10e3) });
+  const rt = (await r.json()).routes?.[0];
+  if (rt && dests()[destIx]?.a === dst.a) { eta = { ...eta, dur: rt.duration * 1000, distM: rt.distance }; renderNav(); }
+}
+let autoPicked = false;
+fixHooks.push(f => {
+  if (f.acc > 100) return;
+  geocodeMissing(f);
+  // Am Zuhause gestartet? Dann gleich das nächste Ziel vorschlagen (nur einmal pro App-Start).
+  const ds = dests(), hg = ds[0]?.home && geoCache[ds[0].a];
+  if (!autoPicked && hg?.lat) { autoPicked = true; if (destIx === 0 && ds.length > 1 && dist(hg, f) < 300) { destIx = 1; renderNav(); } }
+  return updEta(f);
+});
+
+// Unterwegs-Menü am Maps-Pin: Suche in der Nähe öffnet Google Maps
+for (const a of document.querySelectorAll('#near [data-q]')) a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.dataset.q);
+$('nearBtn').onclick = () => { renderNav(); $('near').showModal(); };
+$('near').addEventListener('click', e => {
+  const r = $('near').getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return $('near').close(); // Tipp daneben
+  if (e.target.closest('a')) setTimeout(() => $('near').close(), 400); // nach dem Absprung zu Maps/WhatsApp geschlossen zurückkommen
 });
 
 // ---- Spotify „Läuft gerade“: Web-API mit PKCE-Login, braucht eigene Client-ID + Premium beim App-Besitzer ----
@@ -748,6 +879,8 @@ $('music').addEventListener('click', e => { if (swiped) { e.preventDefault(); e.
   setInterval(spPoll, 5000); setInterval(spTick, 1000);
   document.addEventListener('visibilitychange', spPoll);
 })();
+
+navReady = true; safe(renderNav); // erst hier: renderNav braucht txt()/replay() aus dem Spotify-Teil
 
 // Welle vom Berührungspunkt aus
 addEventListener('pointerdown', e => {
