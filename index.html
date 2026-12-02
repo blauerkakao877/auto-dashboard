@@ -80,6 +80,23 @@
   #gear { position:absolute; left:50%; bottom:-8px; translate:-50% 0; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; color:var(--dim); }
   #gear svg { transition:transform .6s var(--ease); } #gear:active svg { transform:rotate(90deg); }
 
+  /* Fahrtcomputer: Tipp auf den Tacho wechselt zwischen Uhr und Fahrtdaten */
+  .status .left { min-width:0; }
+  .gauge { cursor:pointer; transition:width .5s var(--ease); }
+  .tripview, .status.trip .clockview { display:none; }
+  .status.trip .tripview { display:block; }
+  .tstats { display:grid; grid-template-columns:auto auto; gap:8px 20px; margin-top:8px; }
+  .tstats b { display:block; font-size:clamp(20px, 8cqi, 30px); font-weight:750; letter-spacing:-.02em; line-height:1.05; font-variant-numeric:tabular-nums; }
+  .tstats span { font-size:12px; color:var(--dim); }
+  .chip { display:flex; width:fit-content; max-width:100%; align-items:center; gap:6px; margin-top:10px; padding:9px 14px; border-radius:999px;
+    background:#ffffff16; font-size:15px; font-weight:600; white-space:nowrap; }
+  .chip span { overflow:hidden; text-overflow:ellipsis; }
+  .chip[hidden] { display:none; }
+  .chip.warn { background:color-mix(in srgb, var(--warm) 24%, transparent); }
+  /* Fahransicht: Tempo groß, Uhr klein, Begrüßung und Datum weg */
+  body.driving #greet, body.driving #date, body.driving .status.trip .tripview .eyebrow { display:none; }
+  body.driving #clock { font-size:clamp(28px, 18cqi, 46px); }
+
   /* Navigation */
   .nav { grid-area:nav; background:linear-gradient(150deg, color-mix(in srgb, var(--accent) 28%, transparent), #00000059 70%);
     display:flex; flex-direction:column; justify-content:space-between; gap:14px; padding:22px; container-type:inline-size; }
@@ -157,6 +174,7 @@
 
   @media (orientation:portrait) { /* Navi als eine flache Zeile, damit die Musik-Karte Höhe hat */
     .gauge { width:clamp(110px, 30vw, 170px); }
+    body.driving .gauge { width:clamp(150px, 46vw, 230px); }
     .nav { flex-direction:row; align-items:center; padding:16px 18px; }
     .nav .eyebrow { display:none; }
     .nav > div { flex:1; }
@@ -178,6 +196,7 @@
       grid-template-areas:"status music comm" "status nav comm"; }
     .status { flex-direction:column; align-items:stretch; }
     .gauge { width:min(100%, 46vh); }
+    body.driving .gauge { width:min(100%, 60vh); }
     .nav { flex-direction:row; align-items:flex-end; }
     .nav .actions { flex:none; width:min(260px, 46%); }
     .comm { grid-template-columns:1fr; grid-auto-rows:1fr; gap:0; padding:6px; }
@@ -277,9 +296,19 @@
   <symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7"/></symbol>
 </svg>
 
-<section class="card status">
-  <div><div class="eyebrow" id="greet"></div><div id="clock"></div><div id="date"></div><div id="wx"></div></div>
-  <div class="gauge">
+<section class="card status" id="status">
+  <div class="left">
+    <div class="clockview"><div class="eyebrow" id="greet"></div><div id="clock"></div><div id="date"></div></div>
+    <div class="tripview">
+      <div class="eyebrow" id="tripHead">Fahrt</div>
+      <div class="tstats"><div><b id="tDist">–</b><span>km</span></div><div><b id="tTime">–</b><span>Fahrzeit</span></div>
+        <div><b id="tAvg">–</b><span>Ø km/h</span></div><div><b id="tMax">–</b><span>max km/h</span></div></div>
+    </div>
+    <div id="wx"></div>
+    <a class="chip warn press" id="pauseHint" href="https://www.google.com/maps/search/?api=1&amp;query=Rastst%C3%A4tte" hidden>☕ <span id="pauseHintTxt"></span></a>
+    <a class="chip press" id="parkChip" href="#" hidden>🚗 <span id="parkTxt"></span></a>
+  </div>
+  <div class="gauge" id="gauge" role="button" tabindex="0" aria-label="Fahrtdaten ein- oder ausblenden">
     <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ticks" cx="50" cy="50" r="33" pathLength="400"/><circle class="track" cx="50" cy="50" r="42" pathLength="400"/><circle class="val sweep" id="arc" cx="50" cy="50" r="42" pathLength="400"/></svg>
     <div class="num"><div id="speed">--</div><div id="speedinfo">km/h</div></div>
     <button id="gear" class="press" aria-label="Einstellungen"><svg width="22" height="22"><use href="#i-gear"/></svg></button>
@@ -466,10 +495,10 @@ function show(v) {
   const from = spShown, t0 = performance.now(); // Zahl zählt weich zum neuen Wert
   (function step(now) { const k = Math.min((now - t0) / 400, 1); spShown = from + (v - from) * k; $('speed').textContent = Math.round(spShown); if (k < 1) spRaf = requestAnimationFrame(step); })(t0);
 }
-// Fahrmodus: ab 15 km/h an; aus erst nach 60 s unter 5 km/h, damit Ampeln und Stau das Layout nicht hin- und herspringen lassen.
+// Fahrmodus: ab 15 km/h an; aus erst nach 60 s unter 8 km/h (Gehtempo zählt als Halt), damit Ampeln und Stau das Layout nicht hin- und herspringen lassen.
 const nextDriving = (st, v, now) => v == null ? st
   : v >= 15 ? { on: true, slow: null }
-  : v >= 5 ? { ...st, slow: null }
+  : v >= 8 ? { ...st, slow: null }
   : !st.on ? st
   : st.slow == null ? { on: true, slow: now }
   : now - st.slow > 60e3 ? { on: false, slow: null } : st;
@@ -493,6 +522,61 @@ if ('geolocation' in navigator) {
     e => { show(null); $('speedinfo').textContent = e.code === 1 ? 'GPS aus' : 'kein GPS'; }, // kein veraltetes Tempo stehen lassen
     { enableHighAccuracy: true, maximumAge: 1000 });
 } else $('speedinfo').textContent = 'kein GPS';
+
+// ---- Fahrtcomputer, Pausenhinweis, Parkplatz: ein Bewegungs-Tracker, Zustand überlebt App-Wechsel und Neuladen ----
+// Ab 8 km/h fährt das Auto (Gehen bleibt darunter). Alle Zeiten aus dem GPS-Zeitstempel, damit sich Fahrten simulieren lassen.
+const CAR = 8;
+const dist = (a, b) => { const r = Math.PI / 180, p1 = a.lat * r, p2 = b.lat * r;
+  const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin((b.lon - a.lon) * r / 2) ** 2;
+  return 2 * 6371e3 * Math.asin(Math.sqrt(h)); };
+function tripStep(tr, f) {
+  if (f.v == null || f.acc > 50) return tr; // ungenaue Punkte (Tiefgarage, Häuserschlucht) ignorieren
+  const p = { lat: f.lat, lon: f.lon, t: f.t };
+  if (tr) {
+    const gap = f.t - tr.last.t, dd = dist(tr.last, p), speed = dd / Math.max(gap, 1) * 3600;
+    if (gap > 60e3) { // App war im Hintergrund (z. B. Navi vorne): plausibel weitergefahren?
+      // shortcut: Luftlinie statt echter Strecke, die Fahrt zählt dadurch etwas zu kurz
+      if (gap < 4 * 3600e3 && speed >= 15) tr = { ...tr, dist: tr.dist + dd, lastMove: f.t };
+    } else if (speed < 250 && (f.v >= CAR || f.v >= 3 && !tr.halt && f.t - tr.lastMove < 60e3)) tr = { ...tr, dist: tr.dist + dd }; // >250 km/h = GPS-Sprung
+  }
+  if (f.v >= CAR) {
+    if (!tr || f.t - tr.lastMove >= 20 * 60e3) tr = { start: f.t, legStart: f.t, dist: 0, max: 0, lastMove: f.t, last: p, car: p }; // neue Fahrt
+    else if (f.t - tr.lastMove >= 10 * 60e3) tr = { ...tr, legStart: f.t }; // mind. 10 min gestanden = Pause gemacht
+    tr = { ...tr, lastMove: f.t, car: p, max: Math.max(tr.max, f.v), halt: false };
+  } else if (tr && f.v === 0 && f.t - tr.lastMove < 120e3) tr = { ...tr, car: p, halt: true }; // hier kommt das Auto zum Stehen
+  return tr && { ...tr, last: p };
+}
+const parkDist = (tr, f) => !tr?.car || f.acc > 50 || f.t - tr.lastMove < 120e3 || f.t - tr.lastMove > 3 * 86400e3 ? null
+  : (d => d > 120 ? d : null)(dist(tr.car, f));
+(() => { let t = null; const P = (s, lonM, v) => ({ lat: 48, lon: 11 + lonM / 74490, v, acc: 10, t: s * 1000 });
+  for (let s = 0; s <= 300; s++) t = tripStep(t, P(s, s * 10, 36));       // 5 min mit 36 km/h = 3 km
+  for (let s = 301; s <= 330; s++) t = tripStep(t, P(s, 3000, 0));        // anhalten
+  let w; for (let s = 331; s <= 690; s++) t = tripStep(t, w = P(s, 3000 + (s - 330) * 1.4, 5)); // 360 s zu Fuß weg (~500 m)
+  const ok1 = Math.abs(t.dist - 2997) < 15, ok2 = Math.abs(parkDist(t, w) - 504) < 30;
+  t = tripStep(t, P(690 + 30 * 60, 3000, 40));                             // 30 min später am Auto: neue Fahrt
+  console.assert(ok1 && ok2 && t.dist === 0 && t.start === (690 + 1800) * 1000, 'tripStep self-check', ok1, ok2, t); })();
+let trip = null; try { trip = JSON.parse(localStorage.getItem('autotrip') || 'null'); } catch {}
+const km = m => (m / 1000).toFixed(1).replace('.', ',');
+const hm = ms => Math.floor(ms / 3600e3) + ':' + String(Math.floor(ms / 60e3) % 60).padStart(2, '0');
+function renderTrip(f) {
+  const now = f?.t || Date.now(), on = trip && now - trip.lastMove < 120e3, dur = trip ? trip.lastMove - trip.start : 0;
+  txt('tripHead', !trip ? 'Noch keine Fahrt' : on ? 'Aktuelle Fahrt' : 'Letzte Fahrt');
+  txt('tDist', trip ? km(trip.dist) : '–'); txt('tTime', trip ? hm(dur) : '–');
+  txt('tAvg', trip && dur > 60e3 ? String(Math.round(trip.dist / 1000 / (dur / 3600e3))) : '–'); txt('tMax', trip ? String(trip.max) : '–');
+  const leg = on ? now - trip.legStart : 0;
+  $('pauseHint').hidden = leg < 2 * 3600e3;
+  if (!$('pauseHint').hidden) txt('pauseHintTxt', 'Pause? ' + hm(leg) + ' h');
+  const pd = f && parkDist(trip, f);
+  $('parkChip').hidden = !pd;
+  if (pd) { txt('parkTxt', 'Zum Auto · ' + (pd < 1000 ? Math.round(pd / 10) * 10 + ' m' : km(pd) + ' km'));
+    $('parkChip').href = `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${trip.car.lat},${trip.car.lon}`; }
+}
+fixHooks.push(f => { trip = tripStep(trip, f); try { localStorage.setItem('autotrip', JSON.stringify(trip)); } catch {} renderTrip(f); });
+$('gauge').addEventListener('click', e => {
+  if (e.target.closest('#gear')) return; // Zahnrad öffnet nur die Einstellungen
+  const st = $('status'); st.classList.toggle('trip'); renderTrip(lastFix);
+  replay(st.querySelector(st.classList.contains('trip') ? '.tripview' : '.clockview'));
+});
 
 // ---- Spotify „Läuft gerade“: Web-API mit PKCE-Login, braucht eigene Client-ID + Premium beim App-Besitzer ----
 // shortcut: Tokens liegen im localStorage dieses Handys; für eine private App ok, bei Weitergabe an andere überdenken.
