@@ -80,6 +80,15 @@
   #gear { position:absolute; left:50%; bottom:-8px; translate:-50% 0; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; color:var(--dim); }
   #gear svg { transition:transform .6s var(--ease); } #gear:active svg { transform:rotate(90deg); }
 
+  /* Tempolimit-Schild (Zeichen 274) oben links am Tacho; zu schnell = rote Zahl und roter Schein, ohne Blinken */
+  .limit { position:absolute; top:-3%; left:-5%; z-index:2; width:31cqi; aspect-ratio:1; border-radius:50%; display:grid; place-items:center;
+    background:#fff; border:3.4cqi solid #e30613; color:#111; font-weight:800; font-size:12.5cqi; letter-spacing:-.04em; line-height:1;
+    box-shadow:0 0 0 1.6cqi var(--bg), 0 4px 12px #0008; }
+  .limit[hidden] { display:none; }
+  .limit.free { border-color:#fff; background:#fff linear-gradient(135deg, transparent 43%, #3a3a3a 43% 57%, transparent 57%); }
+  .gauge.over #speed { color:#ff4d4d; }
+  .gauge.over .limit { box-shadow:0 0 0 1.6cqi var(--bg), 0 0 0 4cqi #ff3b3b66, 0 4px 12px #0008; }
+  html.night .limit { filter:brightness(.8); }
   /* Fahrtcomputer: Tipp auf den Tacho wechselt zwischen Uhr und Fahrtdaten */
   .status .left { min-width:0; }
   .gauge { cursor:pointer; transition:width .5s var(--ease); }
@@ -330,6 +339,7 @@
   </div>
   <div class="gauge" id="gauge" role="button" tabindex="0" aria-label="Fahrtdaten ein- oder ausblenden">
     <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ticks" cx="50" cy="50" r="33" pathLength="400"/><circle class="track" cx="50" cy="50" r="42" pathLength="400"/><circle class="val sweep" id="arc" cx="50" cy="50" r="42" pathLength="400"/></svg>
+    <div class="limit" id="limit" hidden></div>
     <div class="num"><div id="speed">--</div><div id="speedinfo">km/h</div></div>
     <button id="gear" class="press" aria-label="Einstellungen"><svg width="22" height="22"><use href="#i-gear"/></svg></button>
   </div>
@@ -625,6 +635,68 @@ $('gauge').addEventListener('click', e => {
   if (e.target.closest('#gear')) return; // Zahnrad öffnet nur die Einstellungen
   const st = $('status'); st.classList.toggle('trip'); renderTrip(lastFix);
   replay(st.querySelector(st.classList.contains('trip') ? '.tripview' : '.clockview'));
+});
+
+// ---- Tempolimit aus OpenStreetMap (Overpass): Straßen samt Verlauf im Umkreis laden, nächste Straße lokal finden ----
+// Im Zweifel kein Schild: kein Tag, Straße >20 m weg, GPS ungenau, Server down oder mehrere Straßen mit verschiedenen Limits.
+// shortcut: öffentliche Overpass-Server sind oft überlastet; das Schild fehlt dann einfach. Verlässlicher nur mit eigenem Dienst.
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+function parseLimit(v) { // Zahl, Infinity (unbegrenzt) oder null (unbekannt)
+  v = (v || '').trim(); if (/^\d+$/.test(v)) return +v;
+  const z = /^DE:zone:?(\d+)$/i.exec(v); if (z) return +z[1];
+  return { 'DE:urban': 50, 'DE:rural': 100, 'DE:motorway': Infinity, none: Infinity, 'DE:living_street': 7, walk: 7 }[v] ?? null;
+}
+console.assert(parseLimit('50') === 50 && parseLimit('DE:urban') === 50 && parseLimit('DE:rural') === 100 && parseLimit('none') === Infinity
+  && parseLimit('DE:zone30') === 30 && parseLimit('DE:zone:30') === 30 && parseLimit('signals') === null && parseLimit(undefined) === null, 'parseLimit self-check');
+function matchLimit(ways, f) {
+  if (!ways || f.acc > 20) return null;
+  const kx = Math.cos(f.lat * Math.PI / 180) * 111320, ky = 110540, near = [];
+  for (const w of ways) {
+    let best = Infinity, brg = 0;
+    for (let i = 1; i < w.g.length; i++) {
+      const ax = (w.g[i - 1].lon - f.lon) * kx, ay = (w.g[i - 1].lat - f.lat) * ky, dx = (w.g[i].lon - f.lon) * kx - ax, dy = (w.g[i].lat - f.lat) * ky - ay;
+      const l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, dd = Math.hypot(ax + t * dx, ay + t * dy);
+      if (dd < best) { best = dd; brg = Math.atan2(dx, dy) * 180 / Math.PI; }
+    }
+    if (best <= 20) near.push({ lim: w.lim, brg });
+  }
+  let cand = near;
+  if (near.length > 1 && f.hd != null && !isNaN(f.hd)) { // Kreuzung: die Straße in Fahrtrichtung zählt
+    const off = w => { const a = ((f.hd - w.brg) % 180 + 180) % 180; return Math.min(a, 180 - a); };
+    cand = near.filter(w => off(w) < 25);
+  }
+  const lims = new Set(cand.map(w => w.lim));
+  return lims.size === 1 ? [...lims][0] : null;
+}
+(() => { const road = (lim, lat1, lon1, lat2, lon2) => ({ lim, g: [{ lat: lat1, lon: lon1 }, { lat: lat2, lon: lon2 }] });
+  const ways = [road(50, 48, 11, 48, 11.02), road(70, 47.99, 11.01, 48.01, 11.01), road(30, 48.0006, 11, 48.0006, 11.02)];
+  const at = (lon, hd, acc = 5) => matchLimit(ways, { lat: 48, lon, hd, acc });
+  console.assert(at(11.005, 90) === 50 && at(11.01, 90) === 50 && at(11.01, 0) === 70 && at(11.005, 90, 40) === null && at(11.03, 90) === null, 'matchLimit self-check'); })();
+const lim = { ways: null, c: null, at: -Infinity, fail: 0, busy: false, ep: 0 };
+async function loadWays(f) {
+  const fast = f.v >= 60, r = fast ? 1500 : 400; // schnell: nur große Straßen, dafür weiter voraus
+  const cls = fast ? 'motorway|trunk|primary|secondary|motorway_link|trunk_link|primary_link|secondary_link'
+    : 'motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link';
+  lim.busy = true; lim.at = f.t;
+  try {
+    const res = await fetch(OVERPASS[lim.ep % OVERPASS.length], { method: 'POST', signal: AbortSignal.timeout(15e3),
+      body: new URLSearchParams({ data: `[out:json][timeout:15];way(around:${r},${f.lat.toFixed(5)},${f.lon.toFixed(5)})[highway~"^(${cls})$"];out tags geom;` }) });
+    if (!res.ok) throw new Error('overpass ' + res.status);
+    lim.ways = (await res.json()).elements.filter(e => e.geometry?.length > 1).map(e => ({ lim: parseLimit(e.tags?.maxspeed), g: e.geometry }));
+    lim.c = { lat: f.lat, lon: f.lon, r, fast }; lim.fail = 0;
+  } catch { lim.fail++; lim.ep++; } // nächster Server, Pause wächst
+  finally { lim.busy = false; }
+}
+function showLimit(l, v) {
+  $('limit').hidden = l == null;
+  if (l != null) { $('limit').classList.toggle('free', l === Infinity); txt('limit', l === Infinity ? '' : String(l)); }
+  $('gauge').classList.toggle('over', l != null && l !== Infinity && v > l + 3);
+}
+fixHooks.push(f => {
+  if (f.v == null || f.v < CAR) return showLimit(null); // nur beim Fahren
+  const away = lim.c ? dist(lim.c, f) : Infinity, wait = lim.fail ? Math.min(30e3 * 2 ** (lim.fail - 1), 300e3) : 30e3;
+  if ((away > (lim.c?.r ?? 0) * .6 || (f.v >= 60) !== lim.c.fast && away > 200) && !lim.busy && f.t - lim.at >= wait) loadWays(f);
+  showLimit(lim.c && away < lim.c.r - 30 ? matchLimit(lim.ways, f) : null, f.v);
 });
 
 // ---- Ziele: Zuhause + bis zu 3 weitere; Wischen über die Navi-Karte wechselt ----
