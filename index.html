@@ -350,7 +350,7 @@ $('gear').onclick = openSettings;
 for (const id of ['home', 'fav1', 'fav2']) $(id).addEventListener('click', e => { if ($(id).getAttribute('href') === '#') { e.preventDefault(); openSettings(); } });
 $('settings').addEventListener('close', () => {
   if ($('settings').returnValue !== 'save') return;
-  const s = load(); ids.forEach((id, i) => s[keys[i]] = $(id).value.trim()); save(s); // load() behält die Spotify-ID apply(); spRender();
+  const s = load(); ids.forEach((id, i) => s[keys[i]] = $(id).value.trim()); save(s); apply(); spRender(); // load() behält die Spotify-ID
 });
 apply();
 
@@ -421,10 +421,21 @@ const nextDriving = (st, v, now) => v == null ? st
   : now - st.slow > 60e3 ? { on: false, slow: null } : st;
 (() => { let t = { on: false, slow: null }; const seq = [[0, 0], [20, 1e3], [0, 2e3], [8, 30e3], [0, 40e3], [0, 90e3], [0, 101e3]].map(([v, n]) => (t = nextDriving(t, v, n)).on);
   console.assert(seq.join() === 'false,true,true,true,true,true,false', 'nextDriving self-check ' + seq); })();
-let driving = { on: false, slow: null };
+let driving = { on: false, slow: null }, lastFix = null;
+// Jedes Extra einzeln abgesichert: ein Fehler darin darf Tacho, Uhr und Musik nicht mitreißen.
+const safe = fn => { try { const r = fn(); if (r?.catch) r.catch(e => console.error(e)); } catch (e) { console.error(e); } };
+const fixHooks = []; // Fahrtcomputer, Parkplatz, Fahrzeit, Tempolimit hängen sich hier ein
+function onFix(p) {
+  const c = p.coords, v = kmh(c.speed);
+  const f = { lat: c.latitude, lon: c.longitude, t: p.timestamp || Date.now(), v, acc: c.accuracy ?? 999, hd: c.heading };
+  lastFix = f;
+  driving = nextDriving(driving, v, f.t); document.body.classList.toggle('driving', driving.on);
+  show(v); $('speedinfo').textContent = 'km/h';
+  safe(() => weather(c));
+  for (const h of fixHooks) safe(() => h(f));
+}
 if ('geolocation' in navigator) {
-  navigator.geolocation.watchPosition(
-    p => { const v = kmh(p.coords.speed); driving = nextDriving(driving, v, Date.now()); document.body.classList.toggle('driving', driving.on); show(v); $('speedinfo').textContent = 'km/h'; weather(p.coords); },
+  navigator.geolocation.watchPosition(onFix,
     e => { show(null); $('speedinfo').textContent = e.code === 1 ? 'GPS aus' : 'kein GPS'; }, // kein veraltetes Tempo stehen lassen
     { enableHighAccuracy: true, maximumAge: 1000 });
 } else $('speedinfo').textContent = 'kein GPS';
@@ -571,7 +582,8 @@ document.addEventListener('click', e => { if (e.target.closest?.('.press')) try 
     intro.classList.add('out'); document.body.classList.remove('intro'); // Karten fahren hoch, während man "hindurchfliegt"
     setTimeout(() => intro.remove(), 800);
   };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { intro.remove(); document.body.classList.remove('intro'); return; }
+  let seen = false; try { seen = !!sessionStorage.getItem('introSeen'); sessionStorage.setItem('introSeen', '1'); } catch {}
+  if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) { intro.remove(); document.body.classList.remove('intro'); return; }
   setTimeout(end, 2400);
   intro.addEventListener('click', end);
 })();
@@ -585,7 +597,7 @@ document.addEventListener('click', () => {
 });
 // Selbst-Update: Kehrt man zur App zurück (sie lief nur im Hintergrund weiter), prüft sie, ob GitHub eine neuere Seite hat, und lädt neu.
 async function checkUpdate() {
-  if (document.hidden) return;
+  if (document.hidden || driving.on) return;
   try {
     const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-cache' });
     const remote = new Date(r.headers.get('last-modified')), local = new Date(document.lastModified);
