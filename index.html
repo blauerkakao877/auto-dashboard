@@ -8,11 +8,21 @@
 <title>Auto-Dashboard</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
+<script>try { const s = JSON.parse(localStorage.getItem('autodash') || '{}'), h = new Date().getHours();
+  if (s.accent) document.documentElement.style.setProperty('--ambient', s.accent);
+  if (h >= 20 || h < 7) document.documentElement.classList.add('night'); } catch {}</script>
 <style>
+  /* Akzent = gewählte Ambientefarbe; nachts übernimmt die Nachtbeleuchtung (siehe html.night). */
   :root {
-    --bg:#05070a; --line:#ffffff17; --fg:#f4f6f8; --dim:#93a0b3;
-    --blue:#3d8bff; --blue2:#1c4fd8; --green:#1ed760; --r:28px; --gap:12px; --ease:cubic-bezier(.2,.8,.2,1);
+    --bg:#05070a; --line:#ffffff17; --fg:#f4f6f8; --dim:#93a0b3; --dlg:#141a22;
+    --ambient:#3d8bff; --on-ambient:#fff; --accent:var(--ambient); --on-accent:var(--on-ambient); --warm:#ff6a3d;
+    --green:#1ed760; --r:28px; --gap:12px; --ease:cubic-bezier(.2,.8,.2,1);
   }
+  /* Nachtbeleuchtung: tiefschwarz, warme gedämpfte Instrumente, nichts Grelles */
+  html.night { --bg:#000; --fg:#eadfd4; --dim:#8a7e74; --line:#ffffff0e; --dlg:#0e0c0b;
+    --accent:#ff8a3d; --on-accent:#1a0c04; --warm:#ff3b2f; }
+  html.night .card { background:linear-gradient(160deg, #ffffff0b, #ffffff03 60%); box-shadow:inset 0 1px 0 #ffffff10; }
+  html.night .av:not(.empty), html.night .btn.primary { filter:brightness(.78) saturate(.85); }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html { background:var(--bg); }
   html, body { margin:0; height:100%; color:var(--fg); font-family:system-ui, "Segoe UI", Roboto, sans-serif; user-select:none; overflow:hidden; }
@@ -41,7 +51,7 @@
   .status { grid-area:status; display:flex; align-items:center; justify-content:space-between; gap:var(--gap); padding:18px 20px; container-type:inline-size; }
   #greet { color:var(--dim); margin-bottom:6px; }
   #clock { font-size:clamp(34px, 28cqi, 68px); font-weight:700; letter-spacing:-.03em; line-height:1; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  #clock span { display:inline-block; background:linear-gradient(180deg, #fff 30%, #b4c8f5); -webkit-background-clip:text; background-clip:text; color:transparent; animation:digit .6s var(--ease) both; }
+  #clock span { display:inline-block; background:linear-gradient(180deg, #fff 30%, color-mix(in srgb, var(--accent) 30%, #fff)); -webkit-background-clip:text; background-clip:text; color:transparent; animation:digit .6s var(--ease) both; }
   #clock .colon { animation:digit .6s var(--ease) both, blink 2s 1s ease-in-out infinite; }
   @keyframes digit { from { opacity:0; transform:translateY(.4em); } }
   @keyframes blink { 50% { opacity:.35; } }
@@ -50,8 +60,6 @@
   #wx:empty { display:none; }
   #wx:not(:empty) { animation:textIn .6s var(--ease) both; }
   #wx.ice { color:#9fd4ff; }
-  /* Nachtmodus: alles gedimmt, damit nichts blendet */
-  body { transition:filter 1.5s; } body.night { filter:brightness(.6) saturate(.75); }
   .gauge { position:relative; width:clamp(120px, 36vw, 180px); aspect-ratio:1; flex:none; align-self:center; container-type:inline-size; }
   .gauge svg { width:100%; height:100%; }
   .gauge > svg { transform:rotate(135deg); }
@@ -59,38 +67,39 @@
   .gauge circle { fill:none; stroke-linecap:round; }
   .gauge .ticks { stroke:#ffffff3d; stroke-width:3; stroke-linecap:butt; stroke-dasharray:1 29 1 29 1 29 1 29 1 29 1 29 1 29 1 29 1 29 1 29 1 99; }
   .gauge .track { stroke:#ffffff16; stroke-width:8; stroke-dasharray:300 100; }
-  .gauge .val { stroke:currentColor; color:hsl(215 90% 60%); stroke-width:8; stroke-dasharray:0 400; opacity:0; filter:drop-shadow(0 0 3px currentColor);
+  .gauge .val { stroke:currentColor; color:var(--accent); stroke-width:8; stroke-dasharray:0 400; opacity:0; filter:drop-shadow(0 0 3px currentColor);
     transition:stroke-dasharray .7s var(--ease), color .7s, opacity .3s; }
   .gauge .val.sweep { animation:sweep 1.7s .7s ease-in-out forwards; } /* Zeigertest beim Start */
   /* Solange die Startanimation läuft, warten Karten und Zeigertest; danach fahren sie hoch */
   body.intro .card, body.intro .gauge .val.sweep { animation-play-state:paused; }
-  @keyframes sweep { 0% { stroke-dasharray:0 400; opacity:1; color:hsl(215 90% 60%); } 55% { stroke-dasharray:300 400; opacity:1; color:hsl(25 90% 60%); } 100% { stroke-dasharray:0 400; opacity:0; color:hsl(215 90% 60%); } }
+  @keyframes sweep { 0% { stroke-dasharray:0 400; opacity:1; color:var(--accent); } 55% { stroke-dasharray:300 400; opacity:1; color:var(--warm); } 100% { stroke-dasharray:0 400; opacity:0; color:var(--accent); } }
   .gauge .num { position:absolute; inset:0 0 6cqi; display:grid; place-content:center; text-align:center; }
   #speed { font-size:36cqi; font-weight:800; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
   #speedinfo { color:var(--dim); font-size:max(14px, 9cqi); margin-top:2px; }
   /* Zahnrad sitzt in der Lücke des Tacho-Bogens: aus dem Weg, kein Platzbedarf */
-  #gear { position:absolute; left:50%; bottom:-8px; translate:-50% 0; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; color:#7a8594; }
+  #gear { position:absolute; left:50%; bottom:-8px; translate:-50% 0; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; color:var(--dim); }
   #gear svg { transition:transform .6s var(--ease); } #gear:active svg { transform:rotate(90deg); }
 
   /* Navigation */
-  .nav { grid-area:nav; background:linear-gradient(150deg, #2f6bff47, #0b122070 70%);
+  .nav { grid-area:nav; background:linear-gradient(150deg, color-mix(in srgb, var(--accent) 28%, transparent), #00000059 70%);
     display:flex; flex-direction:column; justify-content:space-between; gap:14px; padding:22px; container-type:inline-size; }
   /* Mini-Karte mit Route, deren Punkte zum Ziel laufen */
   .route { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; -webkit-mask:linear-gradient(90deg, transparent 15%, #000 75%); mask:linear-gradient(90deg, transparent 15%, #000 75%); }
   .route path { fill:none; stroke-linecap:round; stroke-linejoin:round; }
   .route .streets { stroke:#ffffff10; stroke-width:9; }
-  .route .glow { stroke:#3d8bff59; stroke-width:9; }
-  .route .flow { stroke:#a9cdff; stroke-width:4; stroke-dasharray:1 13; animation:flow .9s linear 8; } /* ~7 s, dann Ruhe */
+  .route .glow { stroke:color-mix(in srgb, var(--accent) 35%, transparent); stroke-width:9; }
+  .route .flow { stroke:color-mix(in srgb, var(--accent) 45%, #fff); stroke-width:4; stroke-dasharray:1 13; animation:flow .9s linear 8; } /* ~7 s, dann Ruhe */
   @keyframes flow { to { stroke-dashoffset:-14; } }
-  .route .ping { fill:#7fb4ff; transform-box:fill-box; transform-origin:center; animation:ping 2.2s ease-out 3 forwards; }
+  .route .ping { fill:color-mix(in srgb, var(--accent) 65%, #fff); transform-box:fill-box; transform-origin:center; animation:ping 2.2s ease-out 3 forwards; }
   @keyframes ping { from { transform:scale(1); opacity:.7; } to { transform:scale(4); opacity:0; } }
   .nav > div { position:relative; min-width:0; }
-  .eyebrow { font-size:13px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#9fc3ff; display:flex; align-items:center; gap:8px; }
+  .eyebrow { font-size:13px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:color-mix(in srgb, var(--accent) 50%, #fff); display:flex; align-items:center; gap:8px; }
   .nav h2 { margin:8px 0 2px; font-size:clamp(24px, 7cqi, 36px); letter-spacing:-.02em; white-space:nowrap; }
-  #homeSub { color:#c1d2ee; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #homeSub { color:color-mix(in srgb, var(--accent) 15%, #dde3ea); font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .actions { display:flex; gap:10px; position:relative; }
   .btn { flex:1; height:68px; border-radius:20px; display:flex; align-items:center; justify-content:center; gap:10px; font-size:19px; font-weight:650; }
-  .btn.primary { background:linear-gradient(180deg, #4b95ff, var(--blue2)); box-shadow:inset 0 1px 0 #ffffff59, 0 10px 28px #1c4fd880; }
+  .btn.primary { background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), color-mix(in srgb, var(--accent) 78%, #000)); color:var(--on-accent);
+    box-shadow:inset 0 1px 0 #ffffff59, 0 10px 28px color-mix(in srgb, var(--accent) 50%, transparent); }
   .btn.primary::after { content:""; position:absolute; inset:0; background:linear-gradient(110deg, transparent 35%, #ffffff47 50%, transparent 65%); transform:translateX(-100%); animation:sheen 5s 2s 2; }
   @keyframes sheen { 30%, 100% { transform:translateX(100%); } }
   .btn.primary svg { animation:nudge 2.5s ease-in-out 3; }
@@ -173,7 +182,8 @@
     .contact .av { width:min(76px, 14.5vh, 62cqi); }
   }
 
-  dialog { background:#141a22f2; color:var(--fg); border:1px solid #ffffff1f; border-radius:26px; width:min(520px, 94vw); padding:22px; box-shadow:0 40px 80px #000c; }
+  dialog { background:var(--dlg); color:var(--fg); border:1px solid #ffffff1f; border-radius:26px; width:min(520px, 94vw); padding:22px; box-shadow:0 40px 80px #000c;
+    max-height:92dvh; overflow-y:auto; overscroll-behavior:contain; }
   dialog[open] { animation:pop .4s cubic-bezier(.2,.9,.3,1.15); }
   @keyframes pop { from { opacity:0; transform:translateY(20px) scale(.94); } }
   dialog::backdrop { background:#000a; backdrop-filter:blur(10px); animation:fade .3s; }
@@ -181,35 +191,48 @@
   dialog h3 { margin:0 0 4px; font-size:20px; }
   dialog label { display:block; color:var(--dim); font-size:14px; margin:14px 0 6px; }
   dialog input { width:100%; padding:14px; border-radius:12px; border:1px solid #ffffff1f; background:var(--bg); color:var(--fg); font-size:16px; user-select:text; }
-  dialog input:focus { outline:2px solid var(--blue); outline-offset:1px; }
+  dialog select { width:100%; padding:14px 6px; border-radius:12px; border:1px solid #ffffff1f; background:var(--bg); color:var(--fg); font-size:15px; }
+  dialog input:focus, dialog select:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  .sec { margin:24px 0 0; padding-top:14px; border-top:1px solid #ffffff12; font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:color-mix(in srgb, var(--accent) 55%, #fff); }
+  .row3 { display:grid; grid-template-columns:1fr 1fr 112px; gap:8px; }
+  @media (max-width:480px) { .row3 { grid-template-columns:1fr 1fr; } .row3 select { grid-column:span 2; } } /* schmal: Art unter Name/Nummer */
+  .row + .row, .row3 + .row3, .geo + .row { margin-top:8px; }
+  .geo { font-size:12px; color:var(--dim); margin:5px 2px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .geo:empty { display:none; }
+  .geo.bad { color:#ffb35c; }
+  .swatches { display:grid; grid-template-columns:repeat(6, 1fr); gap:4px; margin-top:12px; }
+  dialog .swatches label { margin:0; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:10.5px; white-space:nowrap; color:var(--dim); cursor:pointer; }
+  .swatches input { position:absolute; opacity:0; pointer-events:none; }
+  .swatches i { width:40px; height:40px; border-radius:50%; box-shadow:inset 0 1px 0 #ffffff55; outline:2px solid transparent; outline-offset:3px; }
+  .swatches input:checked + i { outline-color:var(--fg); }
   .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .dbtns { display:flex; gap:8px; justify-content:flex-end; align-items:center; margin-top:20px; }
+  .dbtns { display:flex; gap:8px; justify-content:flex-end; align-items:center; position:sticky; bottom:-22px; margin:22px -22px -22px; padding:14px 22px; background:var(--dlg); border-top:1px solid #ffffff12; }
   #ver { margin-right:auto; color:#5f6875; font-size:12px; line-height:1.3; }
   .dbtns button { padding:14px 22px; border-radius:12px; font-size:16px; font-weight:600; background:#ffffff14; }
-  .dbtns button[value=save] { background:linear-gradient(180deg, #4b95ff, var(--blue2)); }
+  .dbtns button[value=save] { background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), color-mix(in srgb, var(--accent) 78%, #000)); color:var(--on-accent); }
   /* Startanimation: Auto-Umriss zeichnet sich, Scheinwerfer gehen an, dann fliegt man hindurch ins Dashboard */
   #intro { position:fixed; inset:0; z-index:50; display:grid; place-content:center; justify-items:center; gap:26px;
-    background:radial-gradient(55% 45% at 50% 46%, #0e1d3a, #05070a 72%); }
+    background:radial-gradient(55% 45% at 50% 46%, color-mix(in srgb, var(--accent) 22%, #05070a), #05070a 72%); }
   #intro.out { animation:introOut .75s cubic-bezier(.6,0,.4,1) forwards; pointer-events:none; }
   @keyframes introOut { to { opacity:0; visibility:hidden; } }
   #intro .logo { width:min(40vmin, 210px); overflow:visible; }
   #intro.out .logo { animation:flyThrough .75s cubic-bezier(.6,0,.4,1) forwards; }
   @keyframes flyThrough { to { transform:scale(7); opacity:0; filter:blur(8px); } }
-  #intro .line { fill:none; stroke:#3d9bff; stroke-width:9; stroke-linejoin:round; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1;
-    filter:drop-shadow(0 0 8px #3d9bffbb); animation:draw 1.05s .15s cubic-bezier(.65,0,.35,1) forwards; }
+  #intro .line { fill:none; stroke:var(--accent); stroke-width:9; stroke-linejoin:round; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1;
+    filter:drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 75%, transparent)); animation:draw 1.05s .15s cubic-bezier(.65,0,.35,1) forwards; }
   #intro .glass { animation-delay:.45s; }
   @keyframes draw { to { stroke-dashoffset:0; } }
-  #intro .body { fill:#3d9bff; opacity:0; animation:bodyIn .6s 1s ease forwards; }
+  #intro .body { fill:var(--accent); opacity:0; animation:bodyIn .6s 1s ease forwards; }
   @keyframes bodyIn { to { opacity:.16; } }
   #intro .lamp { fill:#fff; opacity:0; transform-box:fill-box; transform-origin:center; animation:lamp .7s 1.1s ease-out forwards;
-    filter:drop-shadow(0 0 10px #fff) drop-shadow(0 0 28px #8fc0ff); }
+    filter:drop-shadow(0 0 10px #fff) drop-shadow(0 0 28px color-mix(in srgb, var(--accent) 50%, #fff)); }
   @keyframes lamp { 0% { opacity:0; transform:scale(.3); } 45% { opacity:1; transform:scale(1.3); } 100% { opacity:1; transform:scale(1); } }
   #intro .beam { opacity:0; animation:beam 1.1s 1.15s ease-out forwards; }
   @keyframes beam { 30% { opacity:.55; } 100% { opacity:.18; } }
-  #intro .road { width:min(62vmin, 320px); height:2px; border-radius:1px; background:linear-gradient(90deg, transparent, #6aa8ff, transparent);
+  #intro .road { width:min(62vmin, 320px); height:2px; border-radius:1px; background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 60%, #fff), transparent);
     transform:scaleX(0); animation:road .9s .95s cubic-bezier(.2,.8,.2,1) forwards; }
   @keyframes road { to { transform:scaleX(1); } }
-  #intro .word { font-size:clamp(13px, 3vmin, 18px); font-weight:600; letter-spacing:.55em; padding-left:.55em; text-transform:uppercase; color:#d3e3ff; white-space:nowrap; }
+  #intro .word { font-size:clamp(13px, 3vmin, 18px); font-weight:600; letter-spacing:.55em; padding-left:.55em; text-transform:uppercase; color:color-mix(in srgb, var(--accent) 18%, #fff); white-space:nowrap; }
   #intro .word span { display:inline-block; opacity:0; animation:letter .7s calc(1.25s + var(--i) * 45ms) cubic-bezier(.2,.8,.2,1) forwards; }
   @keyframes letter { from { opacity:0; transform:translateY(10px); filter:blur(6px); } to { opacity:1; transform:none; filter:none; } }
   /* Fahrmodus: Navi wird zur schmalen Leiste, Spotify bekommt den Platz */
@@ -307,12 +330,21 @@
 <dialog id="settings">
   <form method="dialog">
     <h3>Einstellungen</h3>
-    <label for="homeAddr">Heimadresse</label>
-    <input id="homeAddr" placeholder="z. B. Musterstraße 1, Dortmund">
-    <label>Favorit 1 (Name / Nummer)</label>
-    <div class="row"><input id="f1n" placeholder="Name"><input id="f1t" type="tel" placeholder="+49…"></div>
-    <label>Favorit 2 (Name / Nummer)</label>
-    <div class="row"><input id="f2n" placeholder="Name"><input id="f2t" type="tel" placeholder="+49…"></div>
+    <div class="sec">Ziele</div>
+    <label for="homeAddr">Zuhause</label>
+    <input id="homeAddr" data-k="home" placeholder="Straße Nr., Ort" autocomplete="off">
+    <div class="geo" data-geo="home"></div>
+    <label>Weitere Ziele (Name / Adresse)</label>
+    <div class="row"><input data-k="d1n" placeholder="z. B. Training"><input data-k="d1a" placeholder="Straße Nr., Ort" autocomplete="off"></div><div class="geo" data-geo="d1a"></div>
+    <div class="row"><input data-k="d2n" placeholder="z. B. Schule"><input data-k="d2a" placeholder="Straße Nr., Ort" autocomplete="off"></div><div class="geo" data-geo="d2a"></div>
+    <div class="row"><input data-k="d3n" placeholder="Name"><input data-k="d3a" placeholder="Straße Nr., Ort" autocomplete="off"></div><div class="geo" data-geo="d3a"></div>
+    <div class="sec">Schnellwahl</div>
+    <label>Favorit 1 (Name / Nummer / Art)</label>
+    <div class="row3"><input data-k="f1n" placeholder="Name"><input data-k="f1t" type="tel" placeholder="Nummer"><select data-k="f1m" aria-label="Art Favorit 1"><option value="call">📞 Anruf</option><option value="wa">💬 WhatsApp</option></select></div>
+    <label>Favorit 2 (Name / Nummer / Art)</label>
+    <div class="row3"><input data-k="f2n" placeholder="Name"><input data-k="f2t" type="tel" placeholder="Nummer"><select data-k="f2m" aria-label="Art Favorit 2"><option value="call">📞 Anruf</option><option value="wa">💬 WhatsApp</option></select></div>
+    <div class="sec">Ambientefarbe</div>
+    <div class="swatches" id="swatches"></div>
     <div class="dbtns"><span id="ver"></span><button value="cancel">Abbrechen</button><button value="save">Speichern</button></div>
   </form>
 </dialog>
@@ -327,7 +359,8 @@ const $ = id => document.getElementById(id);
 const plus = '<svg width="24" height="24"><use href="#i-plus"/></svg>';
 
 function apply() {
-  const s = load();
+  const s = load(), acc = s.accent || AMBIENT[0][1], root = document.documentElement.style;
+  root.setProperty('--ambient', acc); root.setProperty('--on-ambient', onColor(acc));
   $('home').href = s.home ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(s.home) : '#';
   $('homeSub').textContent = s.home || 'Adresse festlegen';
   for (const i of [1, 2]) {
@@ -339,18 +372,36 @@ function apply() {
   }
 }
 
-const ids = ['homeAddr', 'f1n', 'f1t', 'f2n', 'f2t'], keys = ['home', 'f1n', 'f1t', 'f2n', 'f2t'];
+// Ambientefarbe passend zur Innenbeleuchtung; Schriftfarbe auf dem Akzent nach Helligkeit.
+const AMBIENT = [['Blau', '#3d8bff'], ['Türkis', '#22c7e0'], ['Grün', '#2fd27a'], ['Bernstein', '#ffb02e'], ['Rot', '#ff4d5e'], ['Lila', '#a77bff']];
+const lum = hex => { const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [n >> 16, n >> 8 & 255, n & 255].map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b; };
+const onColor = hex => lum(hex) > .4 ? '#10131a' : '#fff';
+console.assert(onColor('#ffb02e') === '#10131a' && onColor('#3d8bff') === '#fff' && onColor('#ff4d5e') === '#fff', 'onColor self-check');
+$('swatches').innerHTML = AMBIENT.map(([n, c]) => `<label><input type="radio" name="accent" value="${c}"><i style="background:${c}"></i>${n}</label>`).join('');
+const onSettingsOpen = [], onSettingsSave = []; // spätere Extras (z. B. Adressen-Prüfung) hängen sich hier ein
 // Versionsstand = Upload-Zeit der Seite (Last-Modified von GitHub), damit man sieht, ob das Update angekommen ist.
 const ver = new Date(document.lastModified);
 $('ver').textContent = isNaN(ver) ? '' : 'Stand\n' + ver.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 $('ver').style.whiteSpace = 'pre';
-function openSettings() { const s = load(); ids.forEach((id, i) => $(id).value = s[keys[i]] || ''); $('settings').showModal(); }
+function openSettings() {
+  const s = load();
+  for (const el of document.querySelectorAll('#settings [data-k]')) el.value = s[el.dataset.k] || (el.tagName === 'SELECT' ? el.options[0].value : '');
+  const acc = s.accent || AMBIENT[0][1];
+  for (const r of document.querySelectorAll('#settings [name=accent]')) r.checked = r.value === acc;
+  onSettingsOpen.forEach(fn => safe(fn));
+  $('settings').showModal();
+}
 $('gear').onclick = openSettings;
 // Noch nicht belegte Buttons öffnen direkt die Einstellungen.
 for (const id of ['home', 'fav1', 'fav2']) $(id).addEventListener('click', e => { if ($(id).getAttribute('href') === '#') { e.preventDefault(); openSettings(); } });
 $('settings').addEventListener('close', () => {
   if ($('settings').returnValue !== 'save') return;
-  const s = load(); ids.forEach((id, i) => s[keys[i]] = $(id).value.trim()); save(s); apply(); spRender(); // load() behält die Spotify-ID
+  const s = load(); // load() behält die Spotify-ID
+  for (const el of document.querySelectorAll('#settings [data-k]')) s[el.dataset.k] = el.value.trim();
+  s.accent = document.querySelector('#settings [name=accent]:checked')?.value || s.accent;
+  save(s); apply(); spRender(); onSettingsSave.forEach(fn => safe(fn));
 });
 apply();
 
@@ -394,19 +445,19 @@ async function weather(c) {
 // Nachtmodus: Sonnenstand vom Wetterdienst; ohne frische Daten nach Uhrzeit (20–7 Uhr).
 function night() {
   const h = new Date().getHours();
-  document.body.classList.toggle('night', Date.now() - isDayAt < 3600e3 ? !isDay : h >= 20 || h < 7);
+  document.documentElement.classList.toggle('night', Date.now() - isDayAt < 3600e3 ? !isDay : h >= 20 || h < 7);
 }
 night(); setInterval(night, 60e3);
 
 // Tacho: GPS liefert m/s; unter ~3 km/h zeigen wir 0, damit Standrauschen nicht flackert. Bogen voll = 200 km/h.
 const kmh = ms => (ms == null || isNaN(ms)) ? null : (ms * 3.6 < 3 ? 0 : Math.round(ms * 3.6));
 console.assert(kmh(10) === 36 && kmh(0.5) === 0 && kmh(null) === null, 'kmh self-check');
-// Bogen: pathLength 400, davon 300 sichtbar (270°). Farbe wandert mit dem Tempo von Blau über Grün nach Orange.
+// Bogen: pathLength 400, davon 300 sichtbar (270°). Farbe wandert mit dem Tempo vom Akzent zum Warnton.
 let spShown = 0, spRaf;
 $('arc').addEventListener('animationend', () => $('arc').classList.remove('sweep')); // sonst überdeckt der Starttest echte Werte
 function show(v) {
   const arc = $('arc'), f = v ? Math.min(v / 200, 1) : 0;
-  arc.style.strokeDasharray = f * 300 + ' 400'; arc.style.opacity = v ? 1 : 0; arc.style.color = `hsl(${215 - f * 190} 90% 60%)`;
+  arc.style.strokeDasharray = f * 300 + ' 400'; arc.style.opacity = v ? 1 : 0; arc.style.color = `color-mix(in oklab, var(--accent) ${Math.round((1 - f) * 100)}%, var(--warm))`;
   cancelAnimationFrame(spRaf);
   if (v == null) { $('speed').textContent = '--'; spShown = 0; return; }
   const from = spShown, t0 = performance.now(); // Zahl zählt weich zum neuen Wert
