@@ -68,7 +68,7 @@
   .gauge .ticks { stroke:#ffffff3d; stroke-width:3; stroke-linecap:butt; stroke-dasharray:1 29 1 29 1 29 1 29 1 29 1 29 1 29 1 29 1 29 1 29 1 99; }
   .gauge .track { stroke:#ffffff16; stroke-width:8; stroke-dasharray:300 100; }
   .gauge .val { stroke:currentColor; color:var(--accent); stroke-width:8; stroke-dasharray:0 400; opacity:0; filter:drop-shadow(0 0 3px currentColor);
-    transition:stroke-dasharray .7s var(--ease), color .7s, opacity .3s; }
+    transition:stroke-dasharray 1s linear, color .5s, opacity .3s; }
   .gauge .val.sweep { animation:sweep 1.7s .7s ease-in-out forwards; } /* Zeigertest beim Start */
   /* Solange die Startanimation läuft, warten Karten und Zeigertest; danach fahren sie hoch */
   body.intro .card, body.intro .gauge .val.sweep { animation-play-state:paused; }
@@ -86,7 +86,7 @@
     box-shadow:0 0 0 1.6cqi var(--bg), 0 4px 12px #0008; }
   .limit[hidden] { display:none; }
   .limit.free { border-color:#fff; background:#fff linear-gradient(135deg, transparent 43%, #3a3a3a 43% 57%, transparent 57%); }
-  .gauge.over #speed { color:#ff4d4d; }
+  .gauge.over #speed, .gauge.over .val { color:#ff4d4d; }
   .gauge.over .limit { box-shadow:0 0 0 1.6cqi var(--bg), 0 0 0 4cqi #ff3b3b66, 0 4px 12px #0008; }
   html.night .limit { filter:brightness(.8); }
   /* Fahrtcomputer: Tipp auf den Tacho wechselt zwischen Uhr und Fahrtdaten */
@@ -198,14 +198,14 @@
   .av.fav { background:linear-gradient(180deg, #6f7b8f, #353c47); }
   .av.empty { background:none; border:2px dashed #ffffff38; color:var(--dim); box-shadow:none; }
   .av.waf { position:relative; }
-  .av.waf::after { content:""; position:absolute; right:-3px; bottom:-3px; width:26px; height:26px; border-radius:50%; border:2px solid var(--bg);
-    background:#25d366 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 2a10 10 0 0 0-8.7 14.9L2 22l5.3-1.3A10 10 0 1 0 12 2'/%3E%3C/svg%3E") center/14px no-repeat; }
+  .av.waf::after { content:""; position:absolute; right:-6%; bottom:-6%; width:38%; height:38%; border-radius:50%; border:2px solid var(--bg);
+    background:#25d366 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 2a10 10 0 0 0-8.7 14.9L2 22l5.3-1.3A10 10 0 1 0 12 2'/%3E%3C/svg%3E") center/55% no-repeat; }
 
   @media (orientation:portrait) { /* Navi als eine flache Zeile, damit die Musik-Karte Höhe hat */
     .gauge { width:clamp(110px, 30vw, 170px); }
     body.driving .gauge { width:clamp(150px, 46vw, 230px); }
     .nav { flex-direction:row; align-items:center; padding:16px 18px; }
-    .nav .eyebrow { display:none; }
+    .nav .eyebrow, .nav .route { display:none; }
     .nav > div { flex:1; }
     .nav h2 { margin:0 0 2px; font-size:22px; overflow:hidden; text-overflow:ellipsis; }
     .nav .actions { flex:none; }
@@ -294,6 +294,11 @@
   body.driving .btn { height:48px; border-radius:14px; font-size:16px; }
   body.driving .btn.primary { flex:none; padding:0 16px; }
   body.driving .btn.ghost { width:48px; }
+  /* Fließende Layoutwechsel (Fahransicht, Nacht): jede Karte gleitet in ihre neue Form statt zu springen */
+  .status { view-transition-name:status; } .gauge { view-transition-name:gauge; } #clock { view-transition-name:clock; }
+  .music { view-transition-name:music; } .nav { view-transition-name:nav; } .comm { view-transition-name:comm; }
+  ::view-transition-group(*) { animation-duration:.6s; animation-timing-function:var(--ease); }
+  ::view-transition-old(*), ::view-transition-new(*) { height:100%; object-fit:cover; overflow:clip; }
   @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
 </style>
 </head>
@@ -431,6 +436,9 @@ const SPID_DEFAULT = '5a42e547fe1347d5ae051c2a49deab23';
 const load = () => { let s = {}; try { s = JSON.parse(localStorage.getItem('autodash') || '{}'); } catch {} s.spid ||= SPID_DEFAULT; return s; };
 const save = s => { try { localStorage.setItem('autodash', JSON.stringify(s)); } catch {} };
 const $ = id => document.getElementById(id);
+// Layoutwechsel als Überblendung (View Transitions); ohne Unterstützung oder im Hintergrund einfach sofort.
+const morph = fn => document.startViewTransition && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches ? document.startViewTransition(fn) : fn();
+const setClass = (el, cls, on) => { if (el.classList.contains(cls) !== on) morph(() => el.classList.toggle(cls, on)); };
 const plus = '<svg width="24" height="24"><use href="#i-plus"/></svg>';
 
 // WhatsApp braucht die Nummer international ohne +: "0170 123" → "49170123"
@@ -536,7 +544,7 @@ async function weather(c) {
 // Nachtmodus: Sonnenstand vom Wetterdienst; ohne frische Daten nach Uhrzeit (20–7 Uhr).
 function night() {
   const h = new Date().getHours();
-  document.documentElement.classList.toggle('night', Date.now() - isDayAt < 3600e3 ? !isDay : h >= 20 || h < 7);
+  setClass(document.documentElement, 'night', Date.now() - isDayAt < 3600e3 ? !isDay : h >= 20 || h < 7);
 }
 night(); setInterval(night, 60e3);
 
@@ -548,11 +556,11 @@ let spShown = 0, spRaf;
 $('arc').addEventListener('animationend', () => $('arc').classList.remove('sweep')); // sonst überdeckt der Starttest echte Werte
 function show(v) {
   const arc = $('arc'), f = v ? Math.min(v / 200, 1) : 0;
-  arc.style.strokeDasharray = f * 300 + ' 400'; arc.style.opacity = v ? 1 : 0; arc.style.color = `color-mix(in oklab, var(--accent) ${Math.round((1 - f) * 100)}%, var(--warm))`;
+  arc.style.strokeDasharray = f * 300 + ' 400'; arc.style.opacity = v ? 1 : 0;
   cancelAnimationFrame(spRaf);
   if (v == null) { $('speed').textContent = '--'; spShown = 0; return; }
   const from = spShown, t0 = performance.now(); // Zahl zählt weich zum neuen Wert
-  (function step(now) { const k = Math.min((now - t0) / 400, 1); spShown = from + (v - from) * k; $('speed').textContent = Math.round(spShown); if (k < 1) spRaf = requestAnimationFrame(step); })(t0);
+  (function step(now) { const k = Math.min((now - t0) / 950, 1); spShown = from + (v - from) * k; $('speed').textContent = Math.round(spShown); if (k < 1) spRaf = requestAnimationFrame(step); })(t0);
 }
 // Fahrmodus: ab 15 km/h an; aus erst nach 60 s unter 8 km/h (Gehtempo zählt als Halt), damit Ampeln und Stau das Layout nicht hin- und herspringen lassen.
 const nextDriving = (st, v, now) => v == null ? st
@@ -571,7 +579,7 @@ function onFix(p) {
   const c = p.coords, v = kmh(c.speed);
   const f = { lat: c.latitude, lon: c.longitude, t: p.timestamp || Date.now(), v, acc: c.accuracy ?? 999, hd: c.heading };
   lastFix = f;
-  driving = nextDriving(driving, v, f.t); document.body.classList.toggle('driving', driving.on);
+  driving = nextDriving(driving, v, f.t); setClass(document.body, 'driving', driving.on);
   show(v); $('speedinfo').textContent = 'km/h';
   safe(() => weather(c));
   for (const h of fixHooks) safe(() => h(f));
@@ -711,7 +719,7 @@ function renderNav() {
   const ds = dests(); if (destIx >= ds.length) destIx = 0;
   const dst = ds[destIx], e = dst && eta?.key === dst.a ? eta : null, here = e && e.distM < 300;
   txt('destName', dst?.n || 'Nach Hause');
-  txt('homeSub', !dst ? 'Adresse festlegen' : e && !here ? 'ca. ' + dur(e.dur) + ' · an ' + clock(Date.now() + e.dur) : dst.a);
+  txt('homeSub', !dst ? 'Adresse festlegen' : e && !here ? '~' + dur(e.dur) + ' · an ' + clock(Date.now() + e.dur) : dst.a);
   txt('etaShort', e && !here ? dur(e.dur) : '');
   $('home').href = dst ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(dst.a) : '#';
   $('destDots').innerHTML = ds.length > 1 ? ds.map((_, i) => `<i${i === destIx ? ' class="on"' : ''}></i>`).join('') : '';
@@ -724,16 +732,34 @@ function renderNav() {
 function pickDest(i) {
   const n = dests().length; if (n < 2) return;
   destIx = (i + n) % n; try { localStorage.setItem('autodest', destIx); } catch {}
-  eta = null; renderNav(); replay($('destName')); replay($('homeSub'));
+  eta = null; renderNav();
   if (lastFix) safe(() => updEta(lastFix, true));
 }
-let nvX = null, nvSwiped = false;
-document.querySelector('.nav').addEventListener('pointerdown', e => { nvX = e.clientX; nvSwiped = false; });
-document.querySelector('.nav').addEventListener('pointerup', e => {
-  if (nvX != null && Math.abs(e.clientX - nvX) > 60) { nvSwiped = true; pickDest(destIx + (e.clientX < nvX ? 1 : -1)); }
-  nvX = null;
-});
-document.querySelector('.nav').addEventListener('click', e => { if (nvSwiped) { e.preventDefault(); e.stopPropagation(); nvSwiped = false; } }, true);
+// Wischen mit Fingergefühl: der Inhalt folgt dem Finger, fliegt ab genug Weg hinaus und kommt von der anderen Seite zurück,
+// sonst federt er zurück. Tasten bleiben stehen, damit sie blind an ihrem Platz sind.
+const EASE = 'cubic-bezier(.2,.8,.2,1)';
+function slide(parts, dir) { // dir -1: nach links hinaus (nächstes), 1: nach rechts
+  for (const p of parts) { const from = p.style.translate || '0px', o = p.style.opacity || 1; p.style.translate = p.style.opacity = '';
+    p.animate([{ translate: from, opacity: o }, { translate: dir * 70 + 'px', opacity: 0, offset: .4, easing: 'step-end' },
+      { translate: -dir * 70 + 'px', opacity: 0, offset: .4 }, { translate: '0px', opacity: 1 }], { duration: 560, easing: EASE }); }
+}
+function swiper(card, parts, ok, go) {
+  let x0 = null, dx = 0, swiped = false;
+  card.addEventListener('pointerdown', e => { x0 = e.clientX; dx = 0; swiped = false; });
+  card.addEventListener('pointermove', e => {
+    if (x0 == null || !ok()) return; dx = e.clientX - x0; if (Math.abs(dx) < 8) return; // Tippen nicht wackeln lassen
+    for (const p of parts()) { p.style.translate = dx * .55 + 'px'; p.style.opacity = 1 - Math.min(Math.abs(dx) / 360, .6); }
+  });
+  const end = cancel => {
+    if (x0 == null) return; x0 = null;
+    if (!cancel && Math.abs(dx) > 60 && ok()) { swiped = true; slide(parts(), Math.sign(dx)); go(dx < 0 ? 1 : -1); return; }
+    for (const p of parts()) { if (!p.style.translate) continue; const from = p.style.translate, o = p.style.opacity; p.style.translate = p.style.opacity = '';
+      p.animate([{ translate: from, opacity: o }, { translate: '0px', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.3,1.4,.5,1)' }); } // federt nach
+  };
+  card.addEventListener('pointerup', () => end(false)); card.addEventListener('pointercancel', () => end(true));
+  card.addEventListener('click', e => { if (swiped) { e.preventDefault(); e.stopPropagation(); swiped = false; } }, true); // Wisch ist kein Tipp
+}
+swiper(document.querySelector('.nav'), () => [document.querySelector('.nav > div:not(.dots)')], () => dests().length > 1, d => pickDest(destIx + d));
 
 // Adressen → Koordinaten über OpenStreetMap (Nominatim): einmal pro Adresse, max. 1 Anfrage/s, bevorzugt in der Nähe
 // (Adressen ohne Ort wie "Musterstr 1" sonst mehrdeutig). Ergebnis steht in ⚙ unter der Adresse, damit Fehltreffer auffallen.
@@ -834,6 +860,7 @@ async function spApi(path, method = 'GET') {
   const a = await spAccess(); if (!a) return null;
   const r = await fetch('https://api.spotify.com/v1/me/player' + path, { method, headers: { Authorization: 'Bearer ' + a } });
   if (r.status === 401) { tok.set(null); spRender(); return null; }
+  if (method !== 'GET') return r.status;
   if (method === 'GET' && r.status !== 200 && r.status !== 204) throw new Error('spotify ' + r.status); // spPoll behält dann den letzten Stand
   return r.status === 200 && method === 'GET' ? r.json() : null;
 }
@@ -933,20 +960,16 @@ async function spPoll() {
 async function spCmd(cmd) {
   const method = cmd === 'next' || cmd === 'previous' ? 'POST' : 'PUT';
   if (np && (cmd === 'play' || cmd === 'pause')) { np.is_playing = cmd === 'play'; np.progress_ms = Math.min(np.progress_ms + (Date.now() - npAt), np.item?.duration_ms || 0); npAt = Date.now(); spRender(); }
-  try { await spApi('/' + cmd, method); } catch {}
+  let st = null; try { st = await spApi('/' + cmd, method); } catch {}
+  if (cmd === 'play' && st === 404) location.href = document.querySelector('.cover').href; // kein aktives Gerät: Spotify-App öffnen
   setTimeout(spPoll, 500);
 }
 $('spConnect').onclick = spLogin;
 $('spPP').onclick = () => { const b = $('spPP'); b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap'); spCmd(np?.is_playing ? 'pause' : 'play'); };
-document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => spCmd(b.dataset.cmd));
+const spParts = () => [document.querySelector('.music .cover'), document.querySelector('.music .meta')];
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => { if (np?.item) slide(spParts(), b.dataset.cmd === 'next' ? -1 : 1); spCmd(b.dataset.cmd); });
 // Wischen über die Musik-Karte = nächster/vorheriger Titel, ohne eine Taste treffen zu müssen.
-let swX = null, swiped = false;
-$('music').addEventListener('pointerdown', e => { swX = e.clientX; swiped = false; });
-$('music').addEventListener('pointerup', e => {
-  if (swX != null && Math.abs(e.clientX - swX) > 70 && tok.get()) { swiped = true; spCmd(e.clientX < swX ? 'next' : 'previous'); }
-  swX = null;
-});
-$('music').addEventListener('click', e => { if (swiped) { e.preventDefault(); e.stopPropagation(); swiped = false; } }, true); // Wisch ist kein Tipp
+swiper($('music'), spParts, () => !!tok.get(), d => spCmd(d > 0 ? 'next' : 'previous'));
 
 (async () => {
   const code = new URLSearchParams(location.search).get('code');
