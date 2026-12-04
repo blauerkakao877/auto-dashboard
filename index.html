@@ -407,7 +407,8 @@
 </section>
 
 <section class="card comm">
-  <a class="contact press" href="intent://send/#Intent;scheme=whatsapp;package=com.whatsapp;end"><span class="av wa"><svg width="28" height="28"><use href="#i-chat"/></svg></span><span>WhatsApp</span></a>
+  <!-- "send/" ohne Parameter fand keine App (Fehlerseite); "send?text=" wie beim Teilen öffnet WhatsApp mit Kontaktauswahl -->
+  <a class="contact press" href="intent://send?text=#Intent;scheme=whatsapp;package=com.whatsapp;end"><span class="av wa"><svg width="28" height="28"><use href="#i-chat"/></svg></span><span>WhatsApp</span></a>
   <a class="contact press" href="tel:"><span class="av call"><svg width="28" height="28"><use href="#i-phone"/></svg></span><span>Telefon</span></a>
   <a class="contact press" id="fav1" href="#"><span class="av"></span><span class="n"></span></a>
   <a class="contact press" id="fav2" href="#"><span class="av"></span><span class="n"></span></a>
