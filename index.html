@@ -129,6 +129,9 @@
   .dots i { width:6px; height:6px; border-radius:50%; background:#ffffff38; }
   .dots i.on { background:var(--fg); }
   .nav { touch-action:pan-y; } /* Wischen wechselt das Ziel */
+  /* Ankunftsmodus: kurz vor dem Ziel ein Ring in Akzentfarbe, am Ziel grün */
+  .nav.soon { box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 32px -8px var(--accent); }
+  .nav.arrived { --accent:#2fd27a; --on-accent:#04120a; }
   /* Unterwegs-Menü */
   .sheethead { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
   .sheethead h3 { margin:0; }
@@ -183,10 +186,20 @@
   .ctrls button.pp { width:min(80px, 42cqh); background:linear-gradient(180deg, color-mix(in srgb, var(--mc) 85%, #fff), color-mix(in srgb, var(--mc) 85%, #000)); color:var(--mc-on); box-shadow:0 8px 24px color-mix(in srgb, var(--mc) 35%, transparent); }
   .pp.tap { animation:pulse .6s ease-out; } /* nur beim Drücken, kein Dauerpuls */
   @keyframes pulse { from { box-shadow:0 8px 24px color-mix(in srgb, var(--mc) 35%, transparent), 0 0 0 0 color-mix(in srgb, var(--mc) 50%, transparent); } to { box-shadow:0 8px 24px color-mix(in srgb, var(--mc) 35%, transparent), 0 0 0 18px transparent; } }
-  #spConnect { align-self:flex-start; white-space:nowrap; margin-top:10px; padding:18px 22px; border-radius:18px; background:linear-gradient(180deg, color-mix(in srgb, var(--mc) 85%, #fff), color-mix(in srgb, var(--mc) 85%, #000)); color:var(--mc-on); font-weight:700; font-size:17px; box-shadow:0 8px 24px color-mix(in srgb, var(--mc) 35%, transparent); }
+  #spConnect, #spScope { align-self:flex-start; white-space:nowrap; margin-top:10px; padding:18px 22px; border-radius:18px; background:linear-gradient(180deg, color-mix(in srgb, var(--mc) 85%, #fff), color-mix(in srgb, var(--mc) 85%, #000)); color:var(--mc-on); font-weight:700; font-size:17px; box-shadow:0 8px 24px color-mix(in srgb, var(--mc) 35%, transparent); }
   @container (max-height:280px) { /* flache Karte im Querformat: Zeiten weg, eine Titelzeile */
     .meta { gap:3px; } #spTitle { -webkit-line-clamp:1; font-size:26px; } #spArtist { font-size:16px; } .bar { margin-top:4px; } .times { display:none; } }
   .music:not(.live) .live-only, .music.live .off-only { display:none !important; }
+  /* Weiterhören: läuft nichts, liegen die zuletzt gehörten Playlists/Alben als Kacheln bereit */
+  .recent { display:none; grid-column:1 / -1; grid-row:1 / -1; align-self:stretch; position:relative; z-index:1; min-height:0; grid-template-rows:auto 1fr; gap:10px; }
+  .music.idle .recent { display:grid; }
+  .music.idle > .cover, .music.idle > .meta, .music.idle > .ctrls { display:none !important; }
+  .rtiles { display:grid; grid-template-columns:repeat(4, 1fr); gap:clamp(8px, 2.5cqw, 16px); align-items:center; min-height:0; }
+  .rtile { display:flex; flex-direction:column; gap:3px; min-width:0; border-radius:4px; /* großer Radius schnitt die Textzeile unten links an */ animation:textIn .5s calc(var(--i) * 70ms) var(--ease) both; }
+  .rtile i { width:min(100%, 100cqh - 76px); aspect-ratio:1; margin-bottom:5px; border-radius:14px; background:#ffffff14 center/cover no-repeat;
+    box-shadow:0 10px 24px #0008, inset 0 1px 0 #ffffff2e; }
+  .rtile b { font-size:14px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rtile span { font-size:12px; color:var(--dim); }
 
   /* Kommunikation: die ganze Kachel ist das Tippziel */
   .comm { grid-area:comm; display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; padding:10px; container-type:inline-size; }
@@ -362,7 +375,7 @@
     <div id="homeSub">Adresse festlegen</div>
   </div>
   <div class="actions">
-    <a class="btn primary press" id="home" href="#"><svg width="22" height="22"><use href="#i-go"/></svg>Start</a>
+    <a class="btn primary press" id="home" href="#"><svg width="22" height="22"><use id="homeIco" href="#i-go"/></svg><span id="homeTxt">Start</span></a>
     <button class="btn ghost press" id="nearBtn" aria-label="Unterwegs: Tanken, Parken, Rast, Essen, Karte"><svg width="24" height="24"><use href="#i-map"/></svg></button>
   </div>
   <div class="dots" id="destDots" aria-hidden="true"></div>
@@ -380,7 +393,9 @@
     <div id="spArtist">Tippe aufs Cover, um Spotify zu öffnen</div>
     <div class="live-only"><div class="bar"><i id="spBar"></i></div><div class="times"><span id="spPos">0:00</span><span id="spDur">0:00</span></div></div>
     <button class="press off-only" id="spConnect" hidden>Verbinden</button>
+    <button class="press live-only" id="spScope" hidden>Weiterhören freischalten</button>
   </div>
+  <div class="recent"><div class="eyebrow">Weiterhören</div><div class="rtiles" id="spRecent"></div></div>
   <div class="ctrls live-only">
     <button class="press" data-cmd="previous" aria-label="Zurück"><svg width="28" height="28"><use href="#i-prev"/></svg></button>
     <button class="press pp" id="spPP" aria-label="Play/Pause"><svg width="34" height="34"><use id="spPPi" href="#i-play"/></svg></button>
@@ -437,7 +452,7 @@ const load = () => { let s = {}; try { s = JSON.parse(localStorage.getItem('auto
 const save = s => { try { localStorage.setItem('autodash', JSON.stringify(s)); } catch {} };
 const $ = id => document.getElementById(id);
 // Layoutwechsel als Überblendung (View Transitions); ohne Unterstützung oder im Hintergrund einfach sofort.
-const morph = fn => document.startViewTransition && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches ? document.startViewTransition(fn) : fn();
+const morph = fn => document.startViewTransition && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches ? document.startViewTransition(fn).ready.catch(() => {}) : fn(); // überholter Übergang wird übersprungen, kein Fehler
 const setClass = (el, cls, on) => { if (el.classList.contains(cls) !== on) morph(() => el.classList.toggle(cls, on)); };
 const plus = '<svg width="24" height="24"><use href="#i-plus"/></svg>';
 
@@ -715,24 +730,42 @@ let geoCache = {}; try { geoCache = JSON.parse(localStorage.getItem('autogeo') |
 let eta = null; // { key, dur, distM, at, from }
 const clock = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const dur = ms => ms < 3600e3 ? Math.max(1, Math.round(ms / 60e3)) + ' min' : hm(ms) + ' h';
+// Ankunftsmodus fürs gewählte Ziel: 'soon' = unter 2 km und fährt, 'arrived' = steht nach einer Fahrt in 250 m Umkreis.
+// Luftlinie zum Ziel kommt mit jedem GPS-Punkt, die Fahrzeit (OSRM) nur gedrosselt.
+// Mit Gedächtnis (prev): an der Ampel kurz vorm Ziel bleibt "Gleich da", beim Weggehen vom Auto kommt es nicht zurück.
+const arrival = (dM, v, on, drove, prev) => dM == null ? null
+  : dM < 250 && v < CAR ? (drove ? 'arrived' : null)
+  : prev === 'arrived' && dM < 400 && v < CAR ? 'arrived'
+  : dM < 2000 && on && (v >= CAR || prev === 'soon') ? 'soon' : null;
+console.assert(arrival(1500, 40, true, true) === 'soon' && arrival(100, 0, true, true) === 'arrived' && arrival(100, 0, false, false) === null
+  && arrival(100, 30, true, true) === 'soon' && arrival(5000, 50, true, true) === null && arrival(1500, 5, false, true) === null
+  && arrival(1500, 0, true, true, 'soon') === 'soon' && arrival(1500, 0, true, true, null) === null && arrival(300, 5, true, true, 'arrived') === 'arrived'
+  && arrival(600, 5, true, true, 'arrived') === null, 'arrival self-check');
+let arr = null; // { key, st }
+const shareHref = t => 'intent://send?text=' + encodeURIComponent(t) + '#Intent;scheme=whatsapp;package=com.whatsapp;end';
 function renderNav() {
   const ds = dests(); if (destIx >= ds.length) destIx = 0;
-  const dst = ds[destIx], e = dst && eta?.key === dst.a ? eta : null, here = e && e.distM < 300;
-  txt('destName', dst?.n || 'Nach Hause');
-  txt('homeSub', !dst ? 'Adresse festlegen' : e && !here ? '~' + dur(e.dur) + ' · an ' + clock(Date.now() + e.dur) : dst.a);
-  txt('etaShort', e && !here ? dur(e.dur) : '');
-  $('home').href = dst ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(dst.a) : '#';
+  const dst = ds[destIx], e = dst && eta?.key === dst.a && eta.dur ? eta : null, st = dst && arr?.key === dst.a ? arr.st : null;
+  const at = e && e.t0 + e.dur, left = e && Math.max(at - Date.now(), 60e3); // feste Ankunftszeit, Restzeit zählt herunter
+  const nav = document.querySelector('.nav'); nav.classList.toggle('soon', st === 'soon'); nav.classList.toggle('arrived', st === 'arrived');
+  txt('destName', st === 'arrived' ? 'Angekommen' : st === 'soon' ? 'Gleich da' : dst?.n || 'Nach Hause');
+  txt('homeSub', !dst ? 'Adresse festlegen' : st === 'arrived' ? (trip?.halt ? '🅿️ Parkplatz gemerkt · ' : '') + dst.n
+    : st === 'soon' ? (e ? 'an ' + clock(at) + ' · ' : '') + dst.n : e ? '~' + dur(left) + ' · an ' + clock(at) : dst.a);
+  txt('etaShort', e && st !== 'arrived' ? dur(left) : '');
+  const msg = e ? 'Bin ca. ' + clock(at) + (dst.home ? ' zu Hause' : ' da') + ' 🚗' : 'Bin gleich da 🚗';
+  const [label, icon, href] = st === 'arrived' ? ['Parken', '#i-map', 'https://www.google.com/maps/search/?api=1&query=Parkplatz']
+    : st === 'soon' ? ['Teilen', '#i-chat', shareHref(msg)]
+    : ['Start', '#i-go', dst ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(dst.a) : '#'];
+  $('home').href = href; txt('homeTxt', label); if ($('homeIco').getAttribute('href') !== icon) $('homeIco').setAttribute('href', icon);
   $('destDots').innerHTML = ds.length > 1 ? ds.map((_, i) => `<i${i === destIx ? ' class="on"' : ''}></i>`).join('') : '';
-  // Ankunft teilen: WhatsApp öffnet sich mit fertigem Text, man wählt nur noch den Kontakt
-  $('shareEta').hidden = !e || here;
-  if (e && !here) { const at = clock(Date.now() + e.dur);
-    txt('shareTxt', 'Ankunft teilen · ' + at);
-    $('shareEta').href = 'intent://send?text=' + encodeURIComponent('Bin ca. ' + at + (dst.home ? ' zu Hause' : ' da') + ' 🚗') + '#Intent;scheme=whatsapp;package=com.whatsapp;end'; }
+  // Ankunft teilen im Unterwegs-Menü: WhatsApp öffnet sich mit fertigem Text, man wählt nur noch den Kontakt
+  $('shareEta').hidden = !e || st === 'arrived';
+  if (e && st !== 'arrived') { txt('shareTxt', 'Ankunft teilen · ' + clock(at)); $('shareEta').href = shareHref(msg); }
 }
 function pickDest(i) {
   const n = dests().length; if (n < 2) return;
   destIx = (i + n) % n; try { localStorage.setItem('autodest', destIx); } catch {}
-  eta = null; renderNav();
+  eta = null; arr = null; renderNav();
   if (lastFix) safe(() => updEta(lastFix, true));
 }
 // Wischen mit Fingergefühl: der Inhalt folgt dem Finger, fliegt ab genug Weg hinaus und kommt von der anderen Seite zurück,
@@ -802,11 +835,11 @@ async function updEta(f, force) {
   const dst = dests()[destIx], g = dst && geoCache[dst.a];
   if (!g || g.miss || document.hidden) return;
   if (!force && eta?.key === dst.a) { const moved = dist(eta.from, f), age = f.t - eta.at;
-    if (!(moved > 1000 && age > 30e3 || moved > 150 && age > 180e3)) return; }
+    if (!(moved > 1000 && age > 30e3 || moved > 150 && age > 180e3 || eta.distM < 5000 && moved > 300 && age > 30e3)) return; } // nah am Ziel öfter
   eta = { ...(eta?.key === dst.a ? eta : {}), key: dst.a, at: f.t, from: { lat: f.lat, lon: f.lon } }; // Drossel sofort setzen, auch wenn die Anfrage scheitert
   const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${f.lon},${f.lat};${g.lon},${g.lat}?overview=false`, { signal: AbortSignal.timeout(10e3) });
   const rt = (await r.json()).routes?.[0];
-  if (rt && dests()[destIx]?.a === dst.a) { eta = { ...eta, dur: rt.duration * 1000, distM: rt.distance }; renderNav(); }
+  if (rt && dests()[destIx]?.a === dst.a) { eta = { ...eta, dur: rt.duration * 1000, distM: rt.distance, t0: f.t }; renderNav(); }
 }
 let autoPicked = false;
 fixHooks.push(f => {
@@ -816,6 +849,17 @@ fixHooks.push(f => {
   const ds = dests(), hg = ds[0]?.home && geoCache[ds[0].a];
   if (!autoPicked && hg?.lat) { autoPicked = true; if (destIx === 0 && ds.length > 1 && dist(hg, f) < 300) { destIx = 1; renderNav(); } }
   return updEta(f);
+});
+fixHooks.push(f => {
+  const dst = dests()[destIx], g = dst && geoCache[dst.a];
+  const drove = !!trip && f.t - trip.lastMove < 10 * 60e3 && trip.dist > 500; // sonst stünde man beim Einsteigen zu Hause schon als "angekommen" da
+  if (!dst || f.v == null) return;
+  const prev = arr?.key === dst.a ? arr.st : null;
+  const st = arrival(g?.lat != null && f.acc < 100 ? dist(g, f) : null, f.v, driving.on, drove, prev);
+  if (st === prev) return;
+  arr = st && { key: dst.a, st };
+  if (st) try { navigator.vibrate?.([30, 90, 30]); } catch {}
+  morph(renderNav);
 });
 
 // Unterwegs-Menü am Maps-Pin: Suche in der Nähe öffnet Google Maps
@@ -829,7 +873,7 @@ $('near').addEventListener('click', e => {
 
 // ---- Spotify „Läuft gerade“: Web-API mit PKCE-Login, braucht eigene Client-ID + Premium beim App-Besitzer ----
 // shortcut: Tokens liegen im localStorage dieses Handys; für eine private App ok, bei Weitergabe an andere überdenken.
-const SP_SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state';
+const SP_SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state user-read-recently-played playlist-read-private';
 const REDIRECT = location.origin + location.pathname;
 const tok = { get: () => { try { return JSON.parse(localStorage.getItem('sptok') || 'null'); } catch { return null; } },
               set: t => { try { t ? localStorage.setItem('sptok', JSON.stringify(t)) : localStorage.removeItem('sptok'); } catch {} } };
@@ -849,16 +893,17 @@ async function spToken(body) {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: load().spid, ...body }) });
   if (!r.ok) { tok.set(null); throw new Error('token ' + r.status); }
   const j = await r.json(), old = tok.get();
-  tok.set({ access: j.access_token, refresh: j.refresh_token || old?.refresh, exp: Date.now() + (j.expires_in - 60) * 1000 });
+  tok.set({ access: j.access_token, refresh: j.refresh_token || old?.refresh, exp: Date.now() + (j.expires_in - 60) * 1000, scope: j.scope || old?.scope });
 }
 async function spAccess() {
   const t = tok.get(); if (!t) return null;
   if (Date.now() > t.exp) await spToken({ grant_type: 'refresh_token', refresh_token: t.refresh });
   return tok.get()?.access;
 }
-async function spApi(path, method = 'GET') {
+async function spApi(path, method = 'GET', body) {
   const a = await spAccess(); if (!a) return null;
-  const r = await fetch('https://api.spotify.com/v1/me/player' + path, { method, headers: { Authorization: 'Bearer ' + a } });
+  const r = await fetch((path.startsWith('/v1/') ? 'https://api.spotify.com' : 'https://api.spotify.com/v1/me/player') + path,
+    { method, body, headers: { Authorization: 'Bearer ' + a, ...(body && { 'Content-Type': 'application/json' }) } });
   if (r.status === 401) { tok.set(null); spRender(); return null; }
   if (method !== 'GET') return r.status;
   if (method === 'GET' && r.status !== 200 && r.status !== 204) throw new Error('spotify ' + r.status); // spPoll behält dann den letzten Stand
@@ -868,7 +913,9 @@ async function spApi(path, method = 'GET') {
 let np = null, npAt = 0; // letzter Stand + Zeitpunkt, damit der Balken zwischen Abfragen weiterläuft
 let lastTrack = null;
 // Cover als Hintergrund der Spotify-Karte: zwei Ebenen, die überblenden.
+let artNow = null;
 function setArt(url) {
+  if (url === artNow) return; artNow = url;
   const a = $('artA'), b = $('artB');
   if (!url) { a.classList.remove('on'); b.classList.remove('on'); return; }
   const next = a.classList.contains('on') ? b : a;
@@ -927,11 +974,13 @@ function spRender() {
   const m = $('music'), live = !!tok.get();
   m.classList.toggle('live', live);
   $('spConnect').hidden = live || !load().spid;
-  if (!live || !np?.item) { setArt(null); lastTrack = null; }
+  const idle = live && !np?.item && !!recent?.list?.length;
+  m.classList.toggle('idle', idle); $('spScope').hidden = !live || !!np?.item || hasRecentScope();
+  if (!live || !np?.item) { setArt(idle ? recent.list[0].img : null); lastTrack = null; }
   if (!live) { m.classList.remove('playing', 'has-cover'); setCover(null);
     $('spTitle').textContent = 'Spotify';
     $('spArtist').textContent = load().spid ? 'Verbinden, um zu sehen, was läuft' : 'Tippe aufs Cover, um Spotify zu öffnen'; return; }
-  if (!np?.item) { m.classList.remove('playing', 'has-cover'); setCover(null);
+  if (!np?.item) { m.classList.remove('playing', 'has-cover'); setCover(null); safe(loadRecent); if (idle) drawRecent();
     $('spTitle').textContent = 'Gerade läuft nichts'; $('spArtist').textContent = 'Starte Musik in Spotify';
     $('spBar').style.width = 0; $('spPos').textContent = $('spDur').textContent = '0:00'; $('spPPi').setAttribute('href', '#i-play'); return; }
   const it = np.item, img = it.album?.images?.[0]?.url || it.images?.[0]?.url;
@@ -969,7 +1018,72 @@ $('spPP').onclick = () => { const b = $('spPP'); b.classList.remove('tap'); void
 const spParts = () => [document.querySelector('.music .cover'), document.querySelector('.music .meta')];
 document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => { if (np?.item) slide(spParts(), b.dataset.cmd === 'next' ? -1 : 1); spCmd(b.dataset.cmd); });
 // Wischen über die Musik-Karte = nächster/vorheriger Titel, ohne eine Taste treffen zu müssen.
-swiper($('music'), spParts, () => !!tok.get(), d => spCmd(d > 0 ? 'next' : 'previous'));
+swiper($('music'), spParts, () => !!np?.item, d => spCmd(d > 0 ? 'next' : 'previous'));
+$('spScope').onclick = spLogin; // neue Berechtigung (zuletzt gehört) braucht einmal neu verbinden
+
+// ---- Weiterhören: zuletzt gehörte Playlists/Alben/Künstler; ohne Kontext (z. B. Lieblingssongs) die zuletzt gehörten Titel ----
+const RTYPE = { playlist: 'Playlist', album: 'Album', artist: 'Künstler', recent: 'Titel' };
+function buildRecent(items) {
+  const out = [], seen = new Map();
+  for (const { track: t, context: c } of items || []) {
+    if (!t?.uri) continue;
+    const ctx = c?.uri && RTYPE[c.type] && c.type !== 'recent', key = ctx ? c.uri : 'recent';
+    let it = seen.get(key);
+    if (!it) {
+      if (out.length >= 4) continue;
+      const img = t.album?.images?.[1]?.url || t.album?.images?.[0]?.url || null;
+      it = ctx ? { type: c.type, ctx: c.uri, id: c.uri.split(':').pop(), name: c.type === 'album' ? t.album?.name : c.type === 'artist' ? t.artists?.[0]?.name : null, img }
+               : { type: 'recent', uris: [], name: 'Zuletzt gehört', img };
+      seen.set(key, it); out.push(it);
+    }
+    if (it.uris && it.uris.length < 50 && !it.uris.includes(t.uri)) it.uris.push(t.uri);
+  }
+  return out;
+}
+(() => { const T = (u, alb) => ({ uri: 'spotify:track:' + u, album: { name: alb, images: [{ url: 'big' }, { url: 'mid' }] }, artists: [{ name: 'X' }] });
+  const r = buildRecent([{ track: T(1, 'A1'), context: { type: 'playlist', uri: 'spotify:playlist:P' } }, { track: T(2, 'A1'), context: { type: 'playlist', uri: 'spotify:playlist:P' } },
+    { track: T(3, 'A2'), context: null }, { track: T(4, 'A3'), context: { type: 'album', uri: 'spotify:album:B' } }, { track: T(5, 'A4'), context: { type: 'collection', uri: 'spotify:user:u:collection' } }]);
+  console.assert(r.length === 3 && r[0].id === 'P' && r[0].img === 'mid' && r[1].uris.join() === 'spotify:track:3,spotify:track:5' && r[2].name === 'A3', 'buildRecent self-check', r); })();
+let recent = null; try { recent = JSON.parse(localStorage.getItem('sprecent') || 'null'); } catch {}
+let recentBusy = false, recentDrawn = '';
+const hasRecentScope = () => !!tok.get()?.scope?.includes('user-read-recently-played');
+async function loadRecent() {
+  if (recentBusy || document.hidden || !hasRecentScope() || recent && Date.now() - recent.at < 10 * 60e3) return;
+  recentBusy = true;
+  try {
+    const list = buildRecent((await spApi('/recently-played?limit=50'))?.items);
+    for (const it of list) if (it.type === 'playlist' || it.type === 'artist') try { // Name und Bild der Playlist/des Künstlers
+      const j = await spApi(`/v1/${it.type}s/${it.id}` + (it.type === 'playlist' ? '?fields=name,images' : ''));
+      it.name = j?.name || it.name; it.img = j?.images?.[0]?.url || it.img;
+    } catch {} // z. B. Spotify-eigene Mixe sind für fremde Apps gesperrt: dann bleibt das Album-Bild
+    recent = { at: Date.now(), list }; try { localStorage.setItem('sprecent', JSON.stringify(recent)); } catch {}
+    spRender();
+  } catch {} finally { recentBusy = false; }
+}
+function drawRecent() {
+  const key = JSON.stringify(recent.list); if (key === recentDrawn) return; recentDrawn = key; // nur bei Änderung neu bauen (Abfrage alle 5 s)
+  $('spRecent').replaceChildren(...recent.list.map((it, i) => {
+    const a = document.createElement('a'); a.className = 'rtile press'; a.style.setProperty('--i', i);
+    a.href = it.ctx ? `intent://open.spotify.com/${it.type}/${it.id}#Intent;scheme=https;package=com.spotify.music;end` : document.querySelector('.cover').href;
+    const pic = document.createElement('i'); if (it.img) pic.style.backgroundImage = `url("${it.img}")`;
+    const b = document.createElement('b'), sp = document.createElement('span');
+    b.textContent = it.name || RTYPE[it.type]; sp.textContent = RTYPE[it.type]; // Namen nur als Text: Playlist-Namen schreibt jeder selbst
+    a.append(pic, b, sp); a.onclick = e => { e.preventDefault(); spPlay(it, a.href); };
+    return a;
+  }));
+}
+// Abspielen auf dem aktiven Gerät; ist keins aktiv, das Handy nehmen, wenn Spotify dort im Hintergrund läuft; sonst die App öffnen.
+async function spPlay(it, app) {
+  const body = JSON.stringify(it.ctx ? { context_uri: it.ctx } : { uris: it.uris });
+  let st = null;
+  try {
+    st = await spApi('/play', 'PUT', body);
+    if (st === 404) { const d = await spApi('/devices'), dev = d?.devices?.find(x => x.type === 'Smartphone') || d?.devices?.[0];
+      if (dev) st = await spApi('/play?device_id=' + dev.id, 'PUT', body); }
+  } catch {}
+  if (!(st >= 200 && st < 300)) { location.href = app; return; }
+  setTimeout(spPoll, 700);
+}
 
 (async () => {
   const code = new URLSearchParams(location.search).get('code');
