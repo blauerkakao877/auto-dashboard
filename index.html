@@ -90,6 +90,7 @@
   .limit[hidden] { display:none; }
   .limit.free { border-color:#fff; background:#fff linear-gradient(135deg, transparent 43%, #3a3a3a 43% 57%, transparent 57%); }
   .gauge.over #speed, .gauge.over .val { color:#ff4d4d; }
+  .gauge.over #speed { text-decoration:underline; }
   .gauge.over .limit { box-shadow:0 0 0 5px #ff3b3b66, 0 4px 12px #0008; }
   html.night .limit { filter:brightness(.8); }
   /* Fahrtcomputer: Tipp auf den Tacho wechselt zwischen Uhr und Fahrtdaten */
@@ -444,7 +445,7 @@
     <div class="row3"><input data-k="f2n" placeholder="Name"><input data-k="f2t" type="tel" placeholder="Nummer"><select data-k="f2m" aria-label="Art Favorit 2"><option value="call">📞 Anruf</option><option value="wa">💬 WhatsApp</option></select></div>
     <div class="sec">Ambientefarbe</div>
     <div class="swatches" id="swatches"></div>
-    <div class="dbtns"><span id="ver"></span><button value="cancel">Abbrechen</button><button value="save">Speichern</button></div>
+    <div class="dbtns"><span id="ver"></span><button value="save" style="order:1">Speichern</button><button value="cancel">Abbrechen</button></div>
   </form>
 </dialog>
 
@@ -579,7 +580,7 @@ function show(v) {
   cancelAnimationFrame(spRaf);
   if (v == null) { $('speed').textContent = '--'; spShown = 0; return; }
   const from = spShown, t0 = performance.now(); // Zahl zählt weich zum neuen Wert
-  (function step(now) { const k = Math.min((now - t0) / 950, 1); spShown = from + (v - from) * k; $('speed').textContent = Math.round(spShown); if (k < 1) spRaf = requestAnimationFrame(step); })(t0);
+  (function step(now) { const k = Math.min((now - t0) / 950, 1); spShown = from + (v - from) * k; const s = String(Math.round(spShown)); if ($('speed').textContent !== s) $('speed').textContent = s; if (k < 1) spRaf = requestAnimationFrame(step); })(t0);
 }
 // Fahrmodus: ab 15 km/h an; aus erst nach 60 s unter 8 km/h (Gehtempo zählt als Halt), damit Ampeln und Stau das Layout nicht hin- und herspringen lassen.
 const nextDriving = (st, v, now) => v == null ? st
@@ -623,6 +624,7 @@ function tripStep(tr, f) {
     if (gap > 60e3) { // App war im Hintergrund (z. B. Navi vorne): plausibel weitergefahren?
       // shortcut: Luftlinie statt echter Strecke, die Fahrt zählt dadurch etwas zu kurz
       if (gap < 4 * 3600e3 && speed >= 15) tr = { ...tr, dist: tr.dist + dd, lastMove: f.t };
+      if (speed >= 15 || dd > 1500) tr = { ...tr, car: null, halt: false }; // unbeobachtet weitergefahren: alte Stelle stimmt nicht
     } else if (speed < 250 && (f.v >= CAR || f.v >= 3 && !tr.halt && f.t - tr.lastMove < 60e3)) tr = { ...tr, dist: tr.dist + dd }; // >250 km/h = GPS-Sprung
   }
   if (f.v >= CAR) {
@@ -746,6 +748,7 @@ console.assert(arrival(1500, 40, true, true) === 'soon' && arrival(100, 0, true,
   && arrival(1500, 0, true, true, 'soon') === 'soon' && arrival(1500, 0, true, true, null) === null && arrival(300, 5, true, true, 'arrived') === 'arrived'
   && arrival(600, 5, true, true, 'arrived') === null, 'arrival self-check');
 let arr = null; // { key, st }
+let naehe = null; // { key, max, t }: größte Zielentfernung, seit ununterbrochen beobachtet
 const shareHref = t => 'intent://send?text=' + encodeURIComponent(t) + '#Intent;scheme=whatsapp;package=com.whatsapp;end';
 function renderNav() {
   const ds = dests(); if (destIx >= ds.length) destIx = 0;
@@ -859,7 +862,13 @@ fixHooks.push(f => {
   const drove = !!trip && f.t - trip.lastMove < 10 * 60e3 && trip.dist > 500; // sonst stünde man beim Einsteigen zu Hause schon als "angekommen" da
   if (!dst || f.v == null) return;
   const prev = arr?.key === dst.a ? arr.st : null;
-  const st = arrival(g?.lat != null && f.acc < 100 ? dist(g, f) : null, f.v, driving.on, drove, prev);
+  const dM = g?.lat != null && f.acc < 100 ? dist(g, f) : null;
+  if (dM != null) {
+    const neu = naehe?.key !== dst.a || f.t - naehe.t > 60e3 || dM < 400;
+    naehe = { key: dst.a, max: neu ? dM : Math.max(naehe.max, dM), t: f.t };
+  }
+  let st = arrival(dM, f.v, driving.on, drove, prev);
+  if (st === 'soon' && prev !== 'soon' && naehe.max - dM < 100) st = null;
   if (st === prev) return;
   arr = st && { key: dst.a, st };
   if (st) try { navigator.vibrate?.([30, 90, 30]); } catch {}
@@ -895,13 +904,14 @@ async function spLogin() {
 async function spToken(body) {
   const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: load().spid, ...body }) });
-  if (!r.ok) { tok.set(null); throw new Error('token ' + r.status); }
+  if (!r.ok) { if (r.status === 400) tok.set(null); throw new Error('token ' + r.status); } // 429/5xx: angemeldet bleiben
   const j = await r.json(), old = tok.get();
   tok.set({ access: j.access_token, refresh: j.refresh_token || old?.refresh, exp: Date.now() + (j.expires_in - 60) * 1000, scope: j.scope || old?.scope });
 }
+let refreshing = null; // parallele Aufrufe teilen sich eine Erneuerung
 async function spAccess() {
   const t = tok.get(); if (!t) return null;
-  if (Date.now() > t.exp) await spToken({ grant_type: 'refresh_token', refresh_token: t.refresh });
+  if (Date.now() > t.exp) await (refreshing ||= spToken({ grant_type: 'refresh_token', refresh_token: t.refresh }).finally(() => refreshing = null));
   return tok.get()?.access;
 }
 async function spApi(path, method = 'GET', body) {
@@ -1141,10 +1151,10 @@ async function checkUpdate() {
   try {
     const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-cache' });
     const remote = new Date(r.headers.get('last-modified')), local = new Date(document.lastModified);
-    if (remote - local > 1000) location.reload(); // >1 s Puffer gegen Rundung
+    if (remote - local > 1000 && !driving.on && !document.querySelector('dialog[open]')) location.reload(); // >1 s Puffer gegen Rundung
   } catch {} // offline: einfach weiterlaufen
 }
-document.addEventListener('visibilitychange', checkUpdate);
+document.addEventListener('visibilitychange', () => setTimeout(checkUpdate, 10e3)); // erst GPS melden lassen, ob gefahren wird
 setInterval(checkUpdate, 30 * 60e3); // falls die App stundenlang vorne bleibt
 // Offline-Start (z. B. Tiefgarage): Service Worker hält die letzte Version vor.
 navigator.serviceWorker?.register('sw.js').catch(() => {});

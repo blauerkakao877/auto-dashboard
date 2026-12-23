@@ -8,8 +8,13 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   // no-cache: beim Server nachfragen (304 ist billig), statt GitHubs 10-Minuten-Zwischenspeicher zu nutzen.
   // Schlüssel ohne Query, damit auch der Spotify-Rücksprung (?code=…) die gecachte Seite findet.
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
+  const net = fetch(e.request, { cache: 'no-cache' }).then(r => {
     if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(u.pathname, copy))); }
     return r;
-  }).catch(() => caches.match(u.pathname).then(r => r || Response.error())));
+  });
+  e.waitUntil(net.catch(() => {}));
+  const cached = () => caches.match(u.pathname);
+  // Hängt das Netz (Tiefgarage), nach 3 s die letzte Version zeigen.
+  const slow = new Promise(done => setTimeout(done, 3000)).then(cached).then(r => r || net);
+  e.respondWith(Promise.race([net, slow]).catch(() => cached().then(r => r || Response.error())));
 });
